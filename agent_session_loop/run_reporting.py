@@ -204,9 +204,14 @@ class _ProgressReporter:
     def verification_started(self, payload: dict[str, Any]) -> None:
         check_count = payload.get("check_count")
         plural = "" if check_count == 1 else "s"
+        scope = (
+            "replay retry"
+            if payload.get("review_verification_id")
+            else f"turn {payload.get('turn_index')}"
+        )
         self._emit(
             f"verification started for session {_format_session_label(payload)} "
-            f"turn {payload.get('turn_index')} ({check_count} check{plural})"
+            f"{scope} ({check_count} check{plural})"
         )
 
     def verification_check_started(self, payload: dict[str, Any]) -> None:

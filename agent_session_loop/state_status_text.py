@@ -426,10 +426,15 @@ def _print_text_status(payload: dict[str, Any]) -> None:
         check_elapsed = format_duration_seconds(
             active_verification.get("check_elapsed_seconds")
         )
+        scope = (
+            "replay retry"
+            if active_verification.get("review_verification_id")
+            else f"turn {active_verification.get('turn_index')}"
+        )
         print(
             "Active verification: "
             f"session {_session_label_from_payload(active_verification)} "
-            f"turn {active_verification.get('turn_index')} "
+            f"{scope} "
             f"check {check_position} {check_name} "
             f"elapsed "
             f"{format_duration_seconds(active_verification.get('elapsed_seconds'))} "

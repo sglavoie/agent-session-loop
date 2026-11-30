@@ -15,6 +15,7 @@ from . import (
     repository_evidence,
     review,
     review_guard,
+    review_verification_history,
     run_persistence,
     run_termination,
     turn_execution_commit,
@@ -139,6 +140,9 @@ def _enforce_review_mutation_guard(
             repo_state = review_guard._review_repo_state(fingerprint_after)
             if repo_state is not None:
                 turn_payload["review_repo_state"] = repo_state
+            turn_payload["reviewed_workspace_sha256"] = (
+                review_verification_history.workspace_digest({".": fingerprint_after})
+            )
             durability.write_json_file(paths["result"], turn_payload, durable=True)
         return False
 

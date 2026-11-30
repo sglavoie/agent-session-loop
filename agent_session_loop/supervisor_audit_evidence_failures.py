@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
+from . import review_verification_history
 from .supervisor_audit_evidence_constants import (
     _ANOMALY_EVENT_NAMES,
     _BULK_EVENT_NAMES,
@@ -99,6 +100,14 @@ def _turn_shows_failure(result: Mapping[str, Any]) -> bool:
     # top-level signal, so the nested result is the only place the failure is.
     verification = result.get("verification")
     if isinstance(verification, Mapping) and verification.get("passed") is False:
+        verdict = result.get("review_verdict")
+        if (
+            review_verification_history.acceptance_id(verification) is not None
+            and isinstance(verdict, Mapping)
+            and verdict.get("passed") is True
+            and verdict.get("outcome") == "all-clear"
+        ):
+            return False
         return _deferred_review_acceptance(verification) is None
     status_result = result.get("status_result")
     return status_result is not None and status_result != "complete"

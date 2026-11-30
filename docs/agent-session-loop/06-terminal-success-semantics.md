@@ -220,14 +220,14 @@ tested against under
 `terminal_adjudication` (`claimed_ok`, `claimed_reason`, `blocked`, `reason`,
 `details`), in `state.json`, the `run_finished` event, and `asl run --json`.
 
-Deferrals are read from the plan's append-only `events.jsonl` rather than from
-one run's turns, so a resumed run re-derives the same blocker instead of
-forgetting it, and the blocker clears only when the evidence clears — a later
-all-clear review cycle over the repaired tree. A deferral whose own cycle
-materialized no repairs (the cap disabled or exhausted it) never bought a delay
-and is never discharged. Both reasons classify as `inspect` rather than `reply`,
-since no mailbox answer makes a failing gate pass, and both carry a preflight
-repair hint in `action_required.remediation` naming the pause details to read.
+ASL reads outstanding verification from the plan's append-only
+`events.jsonl`. A later all-clear review can redeem a valid findings
+deferral, including one recorded when a cap prevented repair materialization.
+An accepted all-clear review with failed broad gates leaves a
+`review_verification` obligation. The run remains paused until a resume
+passes the remaining gates against matching inputs or a fresh review passes
+the full recipe. Both pause reasons require inspection and carry a repair
+hint in `action_required.remediation`.
 
 That policy and the lanes feeding it are declared rather than coded as
 branches. `agent_session_loop/verification_transitions.py` holds the

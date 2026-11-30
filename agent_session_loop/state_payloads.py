@@ -337,6 +337,11 @@ def _runner_state_payload(
         # any pause, so a paused run's session survives only in its last turn.
         "last_turn": _last_turn(raw.get("turns")),
         "active_verification": active_verification,
+        **(
+            {"review_verification": raw["review_verification"]}
+            if isinstance(raw.get("review_verification"), dict)
+            else {}
+        ),
         "active_finalization": active_finalization,
         # Projected so a supervisor can tell an operator-requested stop from an
         # unexplained one: ``control.last_action`` is the only place the run

@@ -107,9 +107,9 @@ VerificationEvent = Literal[
 #:
 #: ``unenforced`` is the loop-ready waiver: a session with no completion
 #: contract that the run was told to accept.  ``deferred`` is a *failed* recipe
-#: the run is nonetheless allowed to continue past, because a findings review
-#: owns those failures — it is not a synonym for ``passed`` and the terminal
-#: adjudicator below grades it separately.
+#: the run is allowed to continue past while a findings repair or an all-clear
+#: review's verification retry still owes those gates. Terminal adjudication
+#: grades the outstanding checks separately.
 VERIFICATION_MACHINE = StateMachine(
     name="session-verification",
     initial="scheduled",
@@ -353,7 +353,7 @@ def broad_failures_only(
 
 @dataclass(frozen=True)
 class BroadFailureDeferral:
-    """A findings review's accepted delay on the plan's own failing gates.
+    """An accepted delay on the plan's failing broad replay gates.
 
     The two projections deliberately differ in size. ``acceptance`` carries
     bounded identity and rationale for the durable event; ``deferred_failures``

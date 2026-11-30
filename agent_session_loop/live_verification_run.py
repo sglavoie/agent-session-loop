@@ -6,7 +6,7 @@ import threading
 from collections.abc import Mapping
 from typing import Any
 
-from . import agent_mux_delivery, clock, events
+from . import agent_mux_delivery, clock, events, verification_models
 from .live_verification_state import _LiveVerificationState
 
 
@@ -18,6 +18,49 @@ class _LiveVerification(_LiveVerificationState):
     verification as an active phase with heartbeats instead of leaving the
     runner appearing idle while a long `Verify` recipe runs.
     """
+
+    def observer(self) -> verification_models.VerificationObserver:
+        """Wire the check runner to this phase's event and heartbeat state."""
+
+        def started(event: verification_models.CheckStartedEvent) -> None:
+            self.check_started(
+                check_index=event.check_index,
+                name=event.name,
+                kind=event.kind,
+                argv=event.argv,
+                cwd=event.cwd,
+                repo=event.repo,
+            )
+
+        def finished(event: verification_models.CheckFinishedEvent) -> None:
+            self.check_finished(
+                check_index=event.check_index,
+                name=event.name,
+                kind=event.kind,
+                role=event.role,
+                status=event.result.status,
+                duration_seconds=event.result.duration_seconds,
+                failure_reason=event.result.failure_reason,
+                returncode=event.result.returncode,
+                repo=event.repo,
+                failure_diagnostic=event.result.failure_diagnostic,
+            )
+
+        def skipped(event: verification_models.CheckSkippedEvent) -> None:
+            self.check_skipped(
+                check_index=event.check_index,
+                name=event.name,
+                kind=event.kind,
+                on_failure_of=event.on_failure_of,
+                reason=event.reason,
+                repo=event.repo,
+            )
+
+        return verification_models.VerificationObserver(
+            on_check_started=started,
+            on_check_finished=finished,
+            on_check_skipped=skipped,
+        )
 
     def start(self) -> None:
         started_at = clock.utc_now()

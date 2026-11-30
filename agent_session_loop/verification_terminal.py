@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+from . import review_verification_history
 from . import verification_repair as _repair
 from . import verification_schedule as _schedule
 
@@ -160,7 +161,9 @@ def unresolved_deferred_verifications(
     return unresolved
 
 
-def unpassed_run_verifications(payload: Mapping[str, Any]) -> list[dict[str, Any]]:
+def unpassed_run_verifications(
+    payload: Mapping[str, Any], *, outstanding_id: str | None = None
+) -> list[dict[str, Any]]:
     """This run's turn verifications that neither passed nor were deferred.
 
     Every such failure already pauses the run where it happens, so this is the
@@ -181,6 +184,12 @@ def unpassed_run_verifications(payload: Mapping[str, Any]) -> list[dict[str, Any
         if verification_payload.get("passed") is not False:
             continue
         if accepted_broad_failure_deferral(verification_payload) is not None:
+            continue
+        if (
+            outstanding_id is not None
+            and review_verification_history.acceptance_id(verification_payload)
+            == outstanding_id
+        ):
             continue
         unpassed.append(
             {
@@ -232,13 +241,18 @@ def terminal_blocker(
     reporting unresolved findings asserts the opposite.
     """
 
+    outstanding = review_verification_history.outstanding_review_verification(
+        read_event_records(event_path)
+    )
     unresolved = unresolved_deferred_verifications(payload, event_path)
-    unpassed = unpassed_run_verifications(payload)
-    if unresolved or unpassed:
-        deferred_checks = sorted(
-            {check for entry in unresolved for check in entry["checks"]}
-        )
-        summary = ", ".join(deferred_checks) or ", ".join(
+    unpassed = unpassed_run_verifications(
+        payload, outstanding_id=outstanding["id"] if outstanding is not None else None
+    )
+    if outstanding or unresolved or unpassed:
+        checks = {check for entry in unresolved for check in entry["checks"]}
+        if outstanding:
+            checks.update(check["name"] for check in outstanding["checks"])
+        summary = ", ".join(sorted(checks)) or ", ".join(
             str(entry["session_id"]) for entry in unpassed
         )
         return TerminalBlocker(
@@ -250,6 +264,7 @@ def terminal_blocker(
             details={
                 "deferred_unresolved": unresolved,
                 "unpassed_verifications": unpassed,
+                **({"review_verification": outstanding} if outstanding else {}),
             },
         )
     if (

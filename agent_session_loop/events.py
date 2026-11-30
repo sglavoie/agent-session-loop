@@ -71,6 +71,7 @@ MAILBOX_EVENT = "mailbox"
 REVIEW_SESSION_CREATED_EVENT = "review_session_created"
 REVIEW_SCOPE_EVENT = "review_scope_selected"
 REVIEW_CYCLE_EVENT = "review_cycle"
+REVIEW_VERIFICATION_EVENT = "review_verification"
 REVIEW_REPAIR_REOPENED_EVENT = "review_repair_reopened"
 WORKSPACE_WRITE_SCOPE_REPAIR_EVENT = "workspace_write_scope_repair"
 WORKSPACE_EXTERNAL_CHANGES_ACKNOWLEDGED_EVENT = (

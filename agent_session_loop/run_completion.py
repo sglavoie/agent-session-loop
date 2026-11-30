@@ -89,10 +89,13 @@ from . import (
     plans_models,
     plans_payloads,
     review_cycle,
+    review_verification,
+    review_verification_history,
     run_control,
     run_coordination_control_drain,
     run_inputs,
     run_selection,
+    verification_terminal,
 )
 from .run_completion_commit import settle_end_commit
 from .run_completion_repairs import reopen_review_repairs, settle_terminal_review
@@ -142,7 +145,14 @@ def complete_plan(
         )
         return CompletionOutcome.stop(snapshot)
 
-    if commit_mode == run_selection.COMMIT_MODE_END and not ctx.commit_at_end_attempted:
+    outstanding = review_verification_history.outstanding_review_verification(
+        verification_terminal.read_event_records(ctx.event_path)
+    )
+    if (
+        outstanding is None
+        and commit_mode == run_selection.COMMIT_MODE_END
+        and not ctx.commit_at_end_attempted
+    ):
         return settle_end_commit(ctx, snapshot, soft_fail_commit)
 
     if review_requested and not ctx.review_appended:
@@ -174,6 +184,53 @@ def complete_plan(
             max_review_fix_cycles=max_review_fix_cycles,
             review_requested=True,
         )
+
+        if outstanding is not None and review_resume.review_session_id in (
+            None,
+            outstanding["session_id"],
+        ):
+            if stop_requested:
+                return stop_before_review(ctx, snapshot, run_controls)
+            status = review_verification.retry_outstanding_checks(
+                ctx,
+                snapshot,
+                outstanding,
+                exclude=review_guard_excludes,
+                include_ignored=review_guard_include_ignored,
+            )
+            if status != "stale":
+                with ctx.persistence.lock:
+                    ctx.payload["review_completed"] = outstanding["review_accepted"]
+                    ctx.payload["review_session_id"] = outstanding["session_id"]
+                settle_terminal_review(ctx, snapshot, review_resume)
+                if status == "interrupted":
+                    ctx.pause(
+                        reason="interrupted",
+                        message="review verification retry was interrupted",
+                        details={
+                            "review_verification": ctx.payload["review_verification"]
+                        },
+                    )
+                return CompletionOutcome.stop(snapshot)
+            if (
+                commit_mode == run_selection.COMMIT_MODE_END
+                and not ctx.commit_at_end_attempted
+            ):
+                return settle_end_commit(ctx, snapshot, soft_fail_commit)
+            return append_review_session(
+                ctx,
+                snapshot,
+                args=args,
+                cwd=cwd,
+                review_guard_excludes=review_guard_excludes,
+                review_guard_include_ignored=review_guard_include_ignored,
+            )
+
+        if (
+            commit_mode == run_selection.COMMIT_MODE_END
+            and not ctx.commit_at_end_attempted
+        ):
+            return settle_end_commit(ctx, snapshot, soft_fail_commit)
 
         if review_resume.action == "terminal":
             return settle_terminal_review(ctx, snapshot, review_resume)

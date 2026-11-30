@@ -254,6 +254,11 @@ def _run_finished_event_payload(payload: dict[str, Any]) -> dict[str, Any]:
         "review_fix_disposition": payload.get("review_fix_disposition"),
         "review_resume": payload.get("review_resume"),
         "review_reopen": payload.get("review_reopen"),
+        **(
+            {"review_verification": payload["review_verification"]}
+            if "review_verification" in payload
+            else {}
+        ),
         "state_path": payload.get("state_path"),
         "events_path": payload.get("events_path"),
         "assurance": payload.get("assurance"),

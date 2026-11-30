@@ -212,7 +212,11 @@ def _check_verification_outcomes(context: _CheckContext) -> _Verdict:
                         )
                     )
                 )
-                failure_names = [failure.get("name") for failure in failures]
+                failure_names = [
+                    failure.get("name")
+                    for failure in failures
+                    if failure.get("role") != "diagnostic"
+                ]
                 resolution = _accepted_verification_is_accounted_for(
                     context,
                     turn_outcome,
@@ -264,8 +268,8 @@ def _check_verification_outcomes(context: _CheckContext) -> _Verdict:
                 f"record(s) of unidentified role reported a failure against "
                 f"{absorbable} executed diagnostic(s)"
             )
-        executed_count = outcome.get("executed_count")
-        passed_count = outcome.get("passed_count")
+        executed_count = turn_outcome.get("executed_count")
+        passed_count = turn_outcome.get("passed_count")
         if isinstance(executed_count, int) and isinstance(passed_count, int):
             unpassed = executed_count - passed_count
             if unpassed > absorbable:

@@ -114,13 +114,13 @@ DURABLE_WRITE_NAMES = frozenset(
 #: session-file revert belongs to `handoff_guards`, the rejection event to
 #: `turn_execution_commit` and the pause event to `run_termination`, each of which owns
 #: that write at its own boundary; what is left here is the turn result both
-#: gates write under the mutex, plus the one retry event the verdict gate
-#: appends on its own behalf because the retry budget is its own accounting.
+#: gates write under the mutex, the verdict gate's retry event, and the
+#: verification gate's durable obligation for an all-clear with failed checks.
 #: Stating it per function rather than as a flat prohibition is what makes a
 #: *third* writer appearing here a test failure instead of a review catch.
 DURABLE_WRITES: dict[str, frozenset[str]] = {
     "_enforce_review_verdict": frozenset({"write_json_file", "append_event"}),
-    "_enforce_session_verification": frozenset({"write_json_file"}),
+    "_enforce_session_verification": frozenset({"write_json_file", "append_event"}),
 }
 
 

@@ -58,6 +58,67 @@ class TerminalRequiredCheckTests(unittest.TestCase):
             verification_transitions.terminal_blocker({"turns": []}, self.event_path)
         )
 
+    def test_interrupted_replay_and_an_unrelated_result_leave_checks_outstanding(
+        self,
+    ) -> None:
+        self._append(
+            events.REVIEW_VERIFICATION_EVENT,
+            {
+                "id": "first:1",
+                "source_run_id": "first",
+                "session_id": "2",
+                "status": "pending",
+                "inputs": {
+                    "review_artifact_sha256": "artifact",
+                    "review_output_sha256": "output",
+                },
+                "checks": [{"name": "broad:1:tests"}],
+            },
+        )
+        self._append(
+            events.REVIEW_CYCLE_EVENT,
+            {
+                "run_id": "first",
+                "review_session_id": "2",
+                "review_verification_id": "first:1",
+                "disposition": "all-clear",
+                "review_artifact_sha256": "artifact",
+                "review_output_sha256": "output",
+            },
+        )
+        self._append(
+            events.REVIEW_VERIFICATION_EVENT,
+            {
+                "id": "first:1",
+                "retry_run_id": "second",
+                "status": "interrupted",
+                "requested_checks": ["broad:1:tests"],
+            },
+        )
+        passed = {
+            "id": "first:1",
+            "retry_run_id": "third",
+            "status": "passed",
+            "requested_checks": ["broad:1:tests"],
+            "checks": [],
+        }
+        self._append(events.REVIEW_VERIFICATION_EVENT, {**passed, "id": "other:1"})
+        self._append(
+            events.REVIEW_VERIFICATION_EVENT,
+            {**passed, "requested_checks": ["broad:1:other"]},
+        )
+
+        blocker = verification_transitions.terminal_blocker({}, self.event_path)
+        assert blocker is not None
+        self.assertEqual(
+            "interrupted", blocker.details["review_verification"]["status"]
+        )
+        self.assertIn("broad:1:tests", blocker.message)
+        self._append(events.REVIEW_VERIFICATION_EVENT, passed)
+        self.assertIsNone(
+            verification_transitions.terminal_blocker({}, self.event_path)
+        )
+
     def test_an_unredeemed_deferral_blocks_a_terminal_ending(self) -> None:
         self._defer("1", "broad:tests")
         blocker = verification_transitions.terminal_blocker(

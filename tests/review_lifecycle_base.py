@@ -169,6 +169,7 @@ class RunReviewHarnessLifecycleBase(unittest.TestCase):
         review_guard_exclude: tuple[str, ...] = (),
         review_guard_include_ignored: bool = False,
         extra_env: dict[str, str] | None = None,
+        resume: bool = False,
     ) -> tuple[subprocess.CompletedProcess[str], dict[str, Any] | None]:
         argv = [
             sys.executable,
@@ -193,6 +194,8 @@ class RunReviewHarnessLifecycleBase(unittest.TestCase):
             argv.extend(["--review-harness-model", review_harness_model])
         if dry_run:
             argv.append("--dry-run")
+        if resume:
+            argv.append("--resume")
         if allow_not_loop_ready:
             argv.append("--allow-not-loop-ready")
         if max_sessions is not None:
@@ -309,7 +312,7 @@ class RunReviewHarnessLifecycleBase(unittest.TestCase):
         return review_session
 
     def _setup_review_with_broad_gate_waiting_for_repair(
-        self,
+        self, *, replay_checks: list[dict[str, Any]] | None = None
     ) -> plans_models.SessionFile:
         """Create a broad gate that fails until the first repair child exists."""
         repair_path = self.plan_dir / "session-2.1.md"
@@ -330,7 +333,12 @@ class RunReviewHarnessLifecycleBase(unittest.TestCase):
         write_plan(
             self.plan_dir,
             ("complete",),
-            contracts_by_id={"1": _contract_block(json.dumps(check), session="1")},
+            contracts_by_id={
+                "1": _contract_block(
+                    ", ".join(json.dumps(gate) for gate in (replay_checks or [check])),
+                    session="1",
+                )
+            },
         )
         plans_progress.append_progress_entry(
             self.plan_dir,

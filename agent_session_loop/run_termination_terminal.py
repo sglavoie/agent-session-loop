@@ -137,6 +137,10 @@ def _adjudicate_terminal_run(
             claimed_reason=claimed_reason,
             blocker=blocker,
         )
+        if blocker is not None and "review_verification" in blocker.details:
+            payload.setdefault(
+                "review_verification", blocker.details["review_verification"]
+            )
         payload["terminal_adjudication"] = adjudication.to_payload()
         persistence.write_state(payload)
     if blocker is not None:

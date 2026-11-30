@@ -27,7 +27,12 @@ from .supervisor_audit_evidence_constants import (
     AUDIT_INPUT_SCHEMA_VERSION,
     REASON_MALFORMED,
 )
-from .supervisor_audit_evidence_helpers import _event_counts, _read_json_file
+from .supervisor_audit_evidence_helpers import (
+    _event_counts,
+    _mapping,
+    _read_json_file,
+    _sequence,
+)
 from .supervisor_audit_evidence_models import AuditInput, EvidenceRoots
 from .supervisor_audit_evidence_sections import (
     _plan_section,
@@ -128,6 +133,16 @@ def collect_audit_input(
     _mark_unredeemed_deferral_turns(
         turns, state_payload, event_records, run_id=str(run_id)
     )
+    outstanding = _mapping(state_payload.get("review_verification"))
+    result_path = outstanding.get("retry_result_path")
+    if isinstance(result_path, str):
+        collector.reference(result_path, kind="artifact")
+    for check in _sequence(outstanding.get("checks")):
+        stderr_path = _mapping(check).get("stderr_artifact_path")
+        if isinstance(stderr_path, str):
+            collector.reference(
+                stderr_path, kind="artifact", detail="review replay stderr"
+            )
 
     payload: dict[str, Any] = {
         "schema_version": AUDIT_INPUT_SCHEMA_VERSION,

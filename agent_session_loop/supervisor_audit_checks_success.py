@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any, Literal
 
-from . import events, pause_policy, review_continuation
+from . import events, pause_policy, review_continuation, review_verification_history
 from . import supervisor_audit_evidence_failures as audit_evidence_failures
 from . import supervisor_audit_evidence_helpers as audit_evidence_helpers
 from .supervisor_audit_checks_failures import _aborted_turns
@@ -87,6 +87,33 @@ def _accepted_verification_is_accounted_for(
     Identity and name validation stay a hard ``unresolved``: a malformed
     acceptance is a defect whether or not the run ever finished.
     """
+    outstanding_id = review_verification_history.acceptance_id(verification_payload)
+    if outstanding_id is not None:
+        pending = audit_evidence_helpers._mapping(
+            context.section("review").get("review_verification")
+        )
+        retry_acceptance = audit_evidence_helpers._mapping(
+            verification_payload.get("acceptance")
+        )
+        names = [
+            audit_evidence_helpers._mapping(check).get("name")
+            for check in audit_evidence_helpers._sequence(pending.get("checks"))
+        ]
+        if (
+            pending.get("id") == outstanding_id
+            and pending.get("review_accepted") is True
+            and str(pending.get("session_id")) == str(session_id)
+            and retry_acceptance.get("review_outcome") == "all-clear"
+            and names
+            and all(
+                isinstance(name, str) and name.startswith("broad:") for name in names
+            )
+            and names == retry_acceptance.get("deferred_failure_names")
+            and len(names) == retry_acceptance.get("deferred_failure_count")
+            and _run_is_in_flight(context)
+        ):
+            return "pending"
+        return "unresolved"
     acceptance = audit_evidence_failures._deferred_review_acceptance(
         verification_payload
     )

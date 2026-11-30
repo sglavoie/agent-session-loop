@@ -34,9 +34,10 @@ It owns three things:
 Durable records this boundary writes: the ``review_verdict`` and
 ``verification`` blocks of the turn result, every one of them written under the
 run's mutex; the ``final_snapshot`` refreshed from the re-read plan after each
-revert; one ``review-verdict-retry`` event per accepted retry; one process-sweep
-event per verification check; and, on refusal, one ``turn-rejected`` plus one
-``run-paused``. It rewrites no session file itself — the revert is delegated to
+revert; one ``review-verdict-retry`` event per accepted retry; a
+``review_verification`` event when an all-clear leaves broad checks outstanding;
+one process-sweep event per verification check; and, on refusal, one
+``turn-rejected`` plus one ``run-paused``. The revert is delegated to
 ``handoff_guards._revert_session_status_to_pending``, which owns that write at
 its own boundary. ``tests/test_asl_session_verification.py`` pins the write
 sites per function, so a fourth writer appearing here is a test failure rather
@@ -102,6 +103,7 @@ from . import (
     review_delta,
     review_session_contract,
     review_transitions,
+    review_verification,
     run_persistence,
     run_reporting,
     run_termination,
@@ -412,44 +414,14 @@ def _enforce_session_verification(
         heartbeat_interval=heartbeat_interval,
     )
 
-    def _on_check_started(event: verification_models.CheckStartedEvent) -> None:
-        live.check_started(
-            check_index=event.check_index,
-            name=event.name,
-            kind=event.kind,
-            argv=event.argv,
-            cwd=event.cwd,
-            repo=event.repo,
-        )
-
-    def _on_check_finished(event: verification_models.CheckFinishedEvent) -> None:
-        live.check_finished(
-            check_index=event.check_index,
-            name=event.name,
-            kind=event.kind,
-            role=event.role,
-            status=event.result.status,
-            duration_seconds=event.result.duration_seconds,
-            failure_reason=event.result.failure_reason,
-            returncode=event.result.returncode,
-            repo=event.repo,
-            failure_diagnostic=event.result.failure_diagnostic,
-        )
-
-    def _on_check_skipped(event: verification_models.CheckSkippedEvent) -> None:
-        live.check_skipped(
-            check_index=event.check_index,
-            name=event.name,
-            kind=event.kind,
-            on_failure_of=event.on_failure_of,
-            reason=event.reason,
-            repo=event.repo,
-        )
-
-    observer = verification_models.VerificationObserver(
-        on_check_started=_on_check_started,
-        on_check_finished=_on_check_finished,
-        on_check_skipped=_on_check_skipped,
+    resume_context = (
+        verification_context
+        or verification_models.VerificationContext.legacy(cwd, plan_dir=before.plan_dir)
+    )
+    review_inputs = (
+        review_verification.capture_inputs(before.plan_dir, resume_context)
+        if generated_review_session and require_review_artifact and run_id
+        else None
     )
 
     # Retain failed command stdout/stderr under the turn's artifact directory so
@@ -461,7 +433,7 @@ def _enforce_session_verification(
     live.start()
     try:
         verification_kwargs: dict[str, Any] = {
-            "observer": observer,
+            "observer": live.observer(),
             "artifact_dir": verification_artifact_dir,
         }
         if verification_context is None:
@@ -487,19 +459,52 @@ def _enforce_session_verification(
             )
         )
 
-    graded = verification_transitions.adjudicate_verification(
-        result=result,
-        contract=contract,
-        deferral=(
-            review_delta._review_broad_failure_acceptance(
+    deferral = None
+    if review_broad_failure_deferral and not result.passed:
+        if (
+            run_id
+            and review_inputs is not None
+            and verification_transitions.broad_failures_only(result)
+        ):
+            verdict = handoff_guards._read_review_verdict(
+                before.plan_dir, require_artifact=True
+            )
+            outstanding = review_verification.accept_outstanding_checks(
+                contract=contract,
+                result=result,
+                verdict=verdict,
+                inputs=review_inputs,
+                current_inputs=review_verification.capture_inputs(
+                    before.plan_dir, resume_context
+                ),
+                reviewed_workspace_sha256=turn_payload.get("reviewed_workspace_sha256"),
+                run_id=run_id,
+                turn_index=turn_index,
+            )
+            if outstanding is not None:
+                record, deferral = outstanding
+                config = payload.get("run_config", {})
+                record["review_guard_exclude"] = config.get("review_guard_exclude", [])
+                record["review_guard_include_ignored"] = config.get(
+                    "review_guard_include_ignored", False
+                )
+                record["contract_sha256"] = turn_payload.get(
+                    "plan_artifact_guard", {}
+                ).get("selected_contract_sha256_before")
+                with persistence.lock:
+                    persistence.append_event(
+                        event_path, events.REVIEW_VERIFICATION_EVENT, record
+                    )
+                    payload["review_verification"] = record
+        if deferral is None:
+            deferral = review_delta._review_broad_failure_acceptance(
                 result,
                 plan_dir=before.plan_dir,
                 require_artifact=require_review_artifact,
                 read_review_verdict=handoff_guards._read_review_verdict,
             )
-            if review_broad_failure_deferral and not result.passed
-            else None
-        ),
+    graded = verification_transitions.adjudicate_verification(
+        result=result, contract=contract, deferral=deferral
     )
     cursor.advance(graded.event)
     details = graded.details

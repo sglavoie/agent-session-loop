@@ -28,7 +28,7 @@ class _LiveVerificationState:
         progress: run_reporting._ProgressReporter,
         persistence: run_persistence._RunPersistence,
         run_id: str | None,
-        turn_index: int,
+        turn_index: int | None,
         session_id: str,
         session_label: str,
         total_sessions: int | None,
@@ -38,6 +38,7 @@ class _LiveVerificationState:
         check_repos: tuple[str | None, ...] = (),
         parallel: bool = False,
         heartbeat_interval: float = VERIFICATION_HEARTBEAT_INTERVAL_SECONDS,
+        review_verification_id: str | None = None,
     ) -> None:
         self._event_path = event_path
         self._payload = payload
@@ -45,6 +46,7 @@ class _LiveVerificationState:
         self._persistence = persistence
         self._run_id = run_id
         self._turn_index = turn_index
+        self._review_verification_id = review_verification_id
         self._session_id = session_id
         self._session_label = session_label
         self._total_sessions = total_sessions
@@ -106,6 +108,8 @@ class _LiveVerificationState:
             "session_id": self._session_id,
             "total_sessions": self._total_sessions,
         }
+        if self._review_verification_id is not None:
+            identity["review_verification_id"] = self._review_verification_id
         return identity
 
     def _state_payload(self, *, now: datetime | None = None) -> dict[str, Any]:
@@ -161,11 +165,13 @@ class _LiveVerificationState:
     ) -> None:
         # Looked up on the module per call rather than bound at definition, so
         # a patched loop notifier is still the one this phase announces to.
+        identity = self._identity_payload()
+        identity.pop("review_verification_id", None)
         run_persistence._notify_agent_mux_loop(
             event_name,
             self._payload,
             reason=reason,
-            extra=self._identity_payload() | extra,
+            extra=identity | extra,
             persistence=self._persistence,
             cancelled=cancelled,
         )

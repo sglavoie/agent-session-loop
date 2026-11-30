@@ -204,6 +204,13 @@ Rules the answer must satisfy:
   leaves the deferral unredeemed, a success claim despite outstanding failures,
   or a malformed acceptance (wrong session, non-broad checks, or checks that
   never failed) remains a defect. A pause never excuses malformed acceptance.
+- An `all-clear-awaits-broad-checks` acceptance records a completed all-clear
+  review with failed broad gates. Its `review_verification_id` links the
+  review cycle, outstanding checks, and later verification-only attempts.
+  `required-checks-incomplete` with a matching obligation is an expected
+  pause. A successful run must have a matching passing retry or a fresh
+  review with full verification. Verification-only attempts have no worker
+  turn index and retain their own result and failure artifacts.
 - A `failure_diagnostic` of `null` on a check ASL did not generate is the
   content boundary working, not a lost diagnostic. Only a gate the runner
   rendered itself may promote its last stderr line into control-plane text, so

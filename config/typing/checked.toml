@@ -71,6 +71,8 @@ module = [
     "agent_session_loop.review_part_2",
     "agent_session_loop.review_part_3",
     "agent_session_loop.review_shared",
+    "agent_session_loop.review_verification",
+    "agent_session_loop.review_verification_history",
     "agent_session_loop.run_outcome_summary",
     "agent_session_loop.verification_command_semantics",
     "agent_session_loop.verification_repair",

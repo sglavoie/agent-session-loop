@@ -102,6 +102,7 @@ from . import (
     plans_session_scope,
     plans_snapshot,
     repository_evidence,
+    review_verification_history,
     run_persistence,
     session_verification,
     workspace_evidence,
@@ -282,6 +283,11 @@ def enforce_post_turn_guards(
             else:
                 with ctx.persistence.lock:
                     turn_payload["review_repository_bases"] = review_bases
+                    turn_payload["reviewed_workspace_sha256"] = (
+                        review_verification_history.workspace_digest(
+                            workspace_snapshot_before
+                        )
+                    )
                     durability.write_json_file(
                         paths["result"], turn_payload, durable=True
                     )

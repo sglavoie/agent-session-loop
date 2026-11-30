@@ -43,6 +43,11 @@ deferrals from those cycles. Repair materialization refuses shell checks that
 pipe `tee` into quiet `grep` under `pipefail`, since a successful test can
 appear to fail when `grep` closes the pipe early.
 
+An all-clear review can stay complete while failed broad replay gates pause
+the run. The event log retains the outstanding checks and the reviewed input
+digests. Resume retries the remaining gates when those inputs match and
+requests a fresh review when they change.
+
 Turn results measure `total_duration_seconds` through acceptance or paused
 settlement, including verification and retained-work commits. The original
 harness-exit total remains in `execution_total_duration_seconds`. Rejected

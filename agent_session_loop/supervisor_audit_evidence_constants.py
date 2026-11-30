@@ -167,6 +167,7 @@ _ANOMALY_EVENT_NAMES = frozenset(
         events.PREFLIGHT_AUTO_REPAIRED_EVENT,
         events.RESOLUTION_CONSUMED_EVENT,
         events.REVIEW_REPAIR_REOPENED_EVENT,
+        events.REVIEW_VERIFICATION_EVENT,
         events.REVIEW_VERDICT_RETRY_EVENT,
         events.RUN_CONTROL_EVENT,
         events.RUN_FINISHED_EVENT,
@@ -211,6 +212,7 @@ _REVIEW_STATE_KEYS = (
     "review_session_id",
     "review_skipped_reason",
     "review_verdict",
+    "review_verification",
 )
 
 

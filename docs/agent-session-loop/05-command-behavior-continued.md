@@ -208,11 +208,19 @@ failures only when every failure is from a `broad:*` replay: the turn keeps
 `verification.passed: false`, records the raw failures under
 `deferred_failures`, and adds an acceptance reason of
 `findings-defer-broad-failures` before entering the ordinary repair/rereview
-cycle. An `all-clear` verdict can never defer a broad failure. Neither can a
-malformed artifact, a failed artifact validator, or a mixture containing any
-other failed gate; those paths reopen the review and retain the normal bounded
-retry/pause behavior. The supervisor considers a deferral accounted for only
-after repairs are materialized and a later review reaches all-clear.
+cycle. A later all-clear review can redeem a findings deferral. A malformed
+artifact, a failed artifact validator, or any other failed gate reopens the
+review under the normal bounded retry policy.
+
+If the two authenticated artifact validators pass and a valid `all-clear`
+review has only broad replay failures, the review session stays complete.
+`required-checks-incomplete` pauses the run and lists the failed checks and
+retained stderr paths in `details.review_verification`. Fix the verification
+blocker and use `asl run PLAN_DIR --resume`. The runner compares the original
+plan, review artifacts, repository evidence, and verification roots. When
+they match, it runs the remaining gates and their applicable diagnostics.
+Passed gates leave the outstanding set. Changed inputs require a fresh
+review, and interrupted retries leave the obligation in the event log.
 
 Registered plans generate review session version 5 and structured artifact
 version 3 while legacy plans generate the v4/v2 form above.

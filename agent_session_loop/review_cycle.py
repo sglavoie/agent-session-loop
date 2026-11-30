@@ -102,6 +102,7 @@ from . import (
     review_delta,
     review_repair,
     review_transitions,
+    review_verification_history,
     run_inputs,
     run_persistence,
     run_termination,
@@ -156,6 +157,21 @@ def _record_review_cycle(
     with persistence.lock:
         payload.setdefault("review_cycles", []).append(cycle_record)
         payload["review_fix_disposition"] = disposition
+        outstanding = payload.get("review_verification")
+        if isinstance(outstanding, dict):
+            if cycle_record.get("required_verification_passed") is True:
+                payload["review_verification"] = {
+                    **outstanding,
+                    "status": "superseded",
+                    "checks": [],
+                }
+            elif review_verification_history.cycle_accepts_pending_review(
+                cycle_record, outstanding
+            ):
+                payload["review_verification"] = {
+                    **outstanding,
+                    "review_accepted": True,
+                }
         persistence.append_event(event_path, events.REVIEW_CYCLE_EVENT, cycle_record)
         persistence.write_state(payload)
 
@@ -242,6 +258,14 @@ def _advance_review_cycle(
         cycle_record["review_output_sha256"],
         cycle_record["review_artifact_sha256"],
     ) = review_delta._review_artifact_digests(snapshot.plan_dir)
+    verification = turn_payload.get("verification")
+    if outcome == review.REVIEW_OUTCOME_ALL_CLEAR and isinstance(verification, Mapping):
+        cycle_record["required_verification_passed"] = (
+            verification.get("passed") is True
+        )
+        identity = review_verification_history.acceptance_id(verification)
+        if identity is not None:
+            cycle_record["review_verification_id"] = identity
     repo_state = turn_payload.get("review_repo_state")
     repo_state = repo_state if isinstance(repo_state, dict) else {}
     cycle_record["repo_head"] = repo_state.get("head")
