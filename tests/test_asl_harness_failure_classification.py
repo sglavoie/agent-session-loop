@@ -170,6 +170,23 @@ class HarnessTransportClassificationTests(unittest.TestCase):
         assert degradation is not None
         self.assertTrue(degradation.affected_turn)
 
+    def test_missing_code_mode_host_is_a_degradation(self) -> None:
+        result = self._result(
+            returncode=0,
+            stderr=(
+                "\x1b[2m2026-11-30T17:37:03Z\x1b[0m \x1b[31mERROR\x1b[0m "
+                "\x1b[2mcodex_core::tools::router\x1b[0m: error=failed to spawn "
+                "code-mode host /fake/codex-code-mode-host: "
+                "host executable was not found"
+            ),
+        )
+
+        degradation = harness_failures.classify_harness_degradation(result)
+
+        assert degradation is not None
+        self.assertEqual("code-mode-host-unavailable", degradation.marker)
+        self.assertFalse(degradation.affected_turn)
+
     def test_a_transcript_quoting_the_closure_is_not_a_degradation(self) -> None:
         transcript = f"OpenAI Codex v0.147.0\n{'session transcript ' * 400}"
 

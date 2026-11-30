@@ -108,6 +108,42 @@ class TerminalRequiredCheckTests(unittest.TestCase):
             [],
         )
 
+    def test_an_all_clear_on_resume_redeems_a_capped_cycle_only_after_it(self) -> None:
+        all_clear = {
+            "run_id": "r2",
+            "review_session_id": "2",
+            "outcome": review.REVIEW_OUTCOME_ALL_CLEAR,
+            "disposition": review_continuation.REVIEW_CYCLE_DISPOSITION_ALL_CLEAR,
+        }
+        self._append(events.REVIEW_CYCLE_EVENT, all_clear)
+        self._defer("1", "broad:tests")
+        capped = review_continuation.REVIEW_CYCLE_DISPOSITION_CAP_EXHAUSTED
+        self._append(
+            events.REVIEW_CYCLE_EVENT,
+            {
+                "run_id": "r1",
+                "review_session_id": "1",
+                "outcome": review.REVIEW_OUTCOME_FINDINGS,
+                "disposition": capped,
+            },
+        )
+
+        self.assertEqual(
+            1,
+            len(
+                verification_transitions.unresolved_deferred_verifications(
+                    {"run_id": "r2"}, self.event_path
+                )
+            ),
+        )
+        self._append(events.REVIEW_CYCLE_EVENT, all_clear)
+        self.assertEqual(
+            [],
+            verification_transitions.unresolved_deferred_verifications(
+                {"run_id": "r2"}, self.event_path
+            ),
+        )
+
     def test_a_malformed_acceptance_is_not_evidence_of_a_deferral(self) -> None:
         for acceptance in (
             "nope",

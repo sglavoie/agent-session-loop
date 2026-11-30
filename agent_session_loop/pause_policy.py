@@ -134,8 +134,8 @@ ENVIRONMENT_BLOCKED_PAUSE_REASONS: tuple[str, ...] = (
 # - ``review-mutated-worktree``: a review turn changed repository content it was
 #   supposed to leave alone. The content has to be restored or accepted by a
 #   human looking at the recorded diff.
-# - ``plan-artifact-tampered``: the turn rewrote a ``session-<id>.md`` its packet
-#   never gave it. The packets have to be restored on disk.
+# - ``plan-artifact-tampered``: the turn changed another session's artifact or
+#   its own completion contract. The protected content needs inspection.
 # - ``unexpected-status-change`` / ``multiple-status-changes``: the turn moved a
 #   session status the packet did not select, or moved more than one. The plan
 #   file is what disagrees with the packet, so the plan is what gets edited.
@@ -203,7 +203,8 @@ USER_ACTION_INSPECT = "inspect"
 # v6 treats an exhausted review-verdict repair budget the same way: it pauses
 # under the same ``verify-failed`` reason, and v5 still classified it as
 # recoverable.
-POLICY_VERSION = 6
+# v7 requires inspection when a worker explicitly stops on verification.
+POLICY_VERSION = 7
 
 # The ``verify-failed`` detail keys that mark a spent repair budget: the
 # verification repair loop's and the review-verdict repair loop's. Either one
@@ -256,15 +257,20 @@ def classify_pause(
       ``transport-failed`` schedule (5s, 30s) for that reason, else an empty
       list (the other recoverable pauses relaunch immediately).
     """
-    repair_exhausted = (
+    verification_needs_inspection = (
         reason == "verify-failed"
         and details is not None
-        and any(details.get(key) is True for key in REPAIR_EXHAUSTED_DETAIL_KEYS)
+        and (
+            details.get("source") in ("last_message", "stdout")
+            or any(details.get(key) is True for key in REPAIR_EXHAUSTED_DETAIL_KEYS)
+        )
     )
-    recoverable = reason in RECOVERABLE_PAUSE_REASONS and not repair_exhausted
+    recoverable = (
+        reason in RECOVERABLE_PAUSE_REASONS and not verification_needs_inspection
+    )
     if recoverable:
         user_action: str | None = None
-    elif repair_exhausted or reason in INSPECT_PAUSE_REASONS:
+    elif verification_needs_inspection or reason in INSPECT_PAUSE_REASONS:
         user_action = USER_ACTION_INSPECT
     else:
         user_action = USER_ACTION_REPLY

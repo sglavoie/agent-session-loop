@@ -13,6 +13,7 @@ from . import (
     plans_content_hash,
     plans_models,
     plans_payloads,
+    plans_session_ids,
     plans_snapshot,
     redirect_continuation,
     run_persistence,
@@ -91,11 +92,12 @@ def _enforce_plan_artifact_guard(
     result_disposition: str | None = None,
     adjudicate_only: bool = False,
 ) -> bool:
-    """Refuse a turn that changed a session artifact it did not select.
+    """Refuse changes to other session artifacts or the selected contract.
 
     A task packet fixes exactly one writable session file, so every other
     `session-<id>.md` and `session-<id>.expand.md` must survive the turn
-    byte-for-byte. ``result_disposition`` names the result branch that would
+    byte-for-byte. The selected file can record its handoff while its completion
+    contract remains stable. ``result_disposition`` names the result branch that would
     otherwise have ended the turn: those branches run this guard first, because
     a retryable pause or a mid-turn ``continue`` would relaunch against the
     tampered packet and adopt it as the new baseline. Returns ``True`` when the
@@ -113,12 +115,15 @@ def _enforce_plan_artifact_guard(
     on.
     """
     digests_after = plans_content_hash.session_artifact_digests(
-        before.plan_dir, exclude_session_id=session_id
+        before.plan_dir, selected_session_id=session_id
     )
+    selected_name = plans_session_ids.session_id_to_filename(session_id)
     baseline = dict(digests_before)
     for relative_name in runner_written:
         # The runner's own bounded review-handoff normalization runs after the
         # harness, so re-baseline what it wrote rather than blame the worker.
+        if relative_name == selected_name:
+            continue
         if relative_name in digests_after:
             baseline[relative_name] = digests_after[relative_name]
         else:
@@ -132,12 +137,17 @@ def _enforce_plan_artifact_guard(
         {} if result_disposition is None else {"result_disposition": result_disposition}
     )
     adjudication = {"adjudicated_only": True} if adjudicate_only else {}
+    contract_evidence = {
+        "selected_contract_sha256_before": baseline.get(selected_name),
+        "selected_contract_sha256_after": digests_after.get(selected_name),
+    }
     if not changed_artifacts:
         with persistence.lock:
             turn_payload["plan_artifact_guard"] = {
                 "passed": True,
-                "artifact_count": len(digests_after),
+                "artifact_count": len(digests_after) - (selected_name in digests_after),
                 "runner_written": list(runner_written),
+                **contract_evidence,
                 **disposition,
                 **adjudication,
             }
@@ -150,6 +160,7 @@ def _enforce_plan_artifact_guard(
         "digests_before": baseline,
         "digests_after": digests_after,
         "runner_written": list(runner_written),
+        **contract_evidence,
         **disposition,
     }
     if adjudicate_only:
@@ -199,8 +210,8 @@ def _enforce_plan_artifact_guard(
         revert_target,
         session_id,
         failure_note=(
-            "plan artifact guard failed: session artifacts outside the "
-            "selected session changed during the turn"
+            "plan artifact guard failed: protected session content changed "
+            "during the turn"
         ),
         append_handoff_note=append_handoff_note,
     )
@@ -230,7 +241,7 @@ def _enforce_plan_artifact_guard(
         payload,
         reason=reason,
         message=(
-            f"{session_label} changed session artifacts it did not select: "
+            f"Protected session content changed during {session_label}'s turn: "
             + ", ".join(changed_artifacts)
         ),
         details={

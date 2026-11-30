@@ -60,6 +60,15 @@ class EvidenceBundleTests(evidence_support.EvidenceBundleFixture):
             for reference in bundle.evidence:
                 self.assertIn(reference.locator.split("/", 1)[0], roots)
 
+    def test_turn_results_are_citable(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            bundle = self._collect(*self._history(Path(tmp)))
+
+            self.assertIn(
+                f"run/turn-0001-01/{state.RESULT_FILE_NAME}",
+                {reference.locator for reference in bundle.evidence},
+            )
+
     def test_paths_outside_the_approved_roots_are_withheld(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             workspace, plan_dir, state_dir, run_dir = self._history(Path(tmp))

@@ -133,6 +133,8 @@ Common pause reasons:
   projection.
 - `verify-failed`: `asl verify` returned non-zero after a completed session.
   The pause payload includes the verification `reason` and per-check results.
+  A worker can also report `RUNNER_PAUSE verify-failed - …`. That pause
+  requires operator inspection and has a retry budget of zero.
 - `no-contract`: the completed session lacks a `## Completion Contract` and the
   run was not started with `--allow-not-loop-ready`.
 - `malformed-contract`: the completed session's contract failed to parse or
@@ -273,12 +275,12 @@ Common pause reasons:
   guard.
 - `plan-artifact-tampered`: the turn changed a `session-<id>.md` or
   `session-<id>.expand.md` belonging to a session its task packet did not
-  select. Every session artifact except the selected session's is hashed before
-  the harness launches and re-hashed after it returns; `manifest.md` and
-  `context.md` are excluded because the runner rewrites them itself, and the
-  review-handoff files the runner normalizes after the turn are re-baselined
-  rather than blamed on the turn. A turn that ends on a result branch — a
-  timeout, an interruption, an abort, a structured pause, a nonzero exit, or a
+  select, or changed its own `## Completion Contract`. ASL hashes protected
+  artifacts and the selected contract before launch and after the harness
+  returns. The selected session can update its handoff. ASL re-baselines
+  review handoffs it normalizes for other sessions and excludes the
+  runner-managed `manifest.md` and `context.md`. A turn that ends on a result
+  branch — a timeout, an interruption, an abort, a structured pause, a nonzero exit, or a
   plan the runner could not inspect — is compared before that branch runs, and
   the guard outranks it: those outcomes either retry or loop straight into
   another turn, which would adopt the tampered packet as the new baseline. The
@@ -287,7 +289,9 @@ Common pause reasons:
   compared behind them instead, so completing the wrong session still reports
   `unexpected-status-change`. The pause details and the turn's `result.json`
   carry a `plan_artifact_guard` block with `changed_artifacts`,
-  `digests_before`, `digests_after`, and `runner_written`. The selected session
+  `digests_before`, `digests_after`, and `runner_written`. The selected
+  contract digests appear as `selected_contract_sha256_before` and
+  `selected_contract_sha256_after`. The selected session
   is reverted to pending, so a resume cannot bank a completion earned against a
   plan the turn rewrote underneath itself.
   A turn an earlier finalization guard already ended — the workspace write

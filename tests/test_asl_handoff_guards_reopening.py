@@ -45,7 +45,7 @@ class RefusalReopeningTruthTests(_PlanCase):
     def plan_artifact_guard(self, session_id: str) -> str:
         other = "2" if session_id == "1" else "1"
         digests_before = plans_content_hash.session_artifact_digests(
-            self.plan_dir, exclude_session_id=session_id
+            self.plan_dir, selected_session_id=session_id
         )
         path = self.session_path(other)
         path.write_text(
@@ -216,7 +216,7 @@ class PlanArtifactAdjudicationTests(_PlanCase):
             digests_before=overrides.pop(
                 "digests_before",
                 plans_content_hash.session_artifact_digests(
-                    self.plan_dir, exclude_session_id="1"
+                    self.plan_dir, selected_session_id="1"
                 ),
             ),
             runner_written=(),
@@ -249,7 +249,7 @@ class PlanArtifactAdjudicationTests(_PlanCase):
         self,
     ) -> None:
         digests_before = plans_content_hash.session_artifact_digests(
-            self.plan_dir, exclude_session_id="1"
+            self.plan_dir, selected_session_id="1"
         )
         self.tamper()
 
@@ -262,7 +262,7 @@ class PlanArtifactAdjudicationTests(_PlanCase):
 
     def test_the_conviction_defers_to_the_pause_that_ended_the_turn(self) -> None:
         digests_before = plans_content_hash.session_artifact_digests(
-            self.plan_dir, exclude_session_id="1"
+            self.plan_dir, selected_session_id="1"
         )
         self.tamper()
 
@@ -283,7 +283,7 @@ class PlanArtifactAdjudicationTests(_PlanCase):
 
     def test_a_deferred_conviction_does_not_revert_the_session_twice(self) -> None:
         digests_before = plans_content_hash.session_artifact_digests(
-            self.plan_dir, exclude_session_id="1"
+            self.plan_dir, selected_session_id="1"
         )
         self.tamper()
 
@@ -304,7 +304,7 @@ class PlanArtifactAdjudicationTests(_PlanCase):
         self,
     ) -> None:
         digests_before = plans_content_hash.session_artifact_digests(
-            self.plan_dir, exclude_session_id="1"
+            self.plan_dir, selected_session_id="1"
         )
         self.tamper()
 

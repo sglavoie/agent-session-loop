@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 from pathlib import Path
 
 from . import (
+    agent_mux_delivery,
     harness_compatibility,
     harnesses,
     plans_session_scope,
@@ -353,6 +355,8 @@ def _check_env_lock(
 
 
 def _check_env_amx() -> tuple[PreflightFinding, ...]:
+    if not agent_mux_delivery.notify_enabled():
+        return (_finding("green", "env-amx", "Agent Mux lifecycle delivery disabled"),)
     amx_path = shutil.which("amx")
     if amx_path is None:
         return (
@@ -363,12 +367,32 @@ def _check_env_amx() -> tuple[PreflightFinding, ...]:
                 detail="optional",
             ),
         )
+    if not os.environ.get("AMX_RUNTIME_SESSION_ID", "").strip():
+        detail = "no Agent Mux runtime session in this environment"
+    else:
+        try:
+            probe = subprocess.run(
+                [amx_path, "debug", "probe", "--json"],
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=agent_mux_delivery.notify_timeout(),
+                check=False,
+            )
+        except OSError, subprocess.TimeoutExpired:
+            probe = None
+        detail = (
+            "Agent Mux runtime session reachable"
+            if probe is not None and probe.returncode == 0
+            else "Agent Mux runtime session reachability could not be confirmed"
+        )
+    # Lifecycle notifications are optional and can fail without blocking a run.
     return (
         _finding(
             "green",
             "env-amx",
             f"amx hook indicator available at {amx_path}",
-            detail="Agent Mux hooks enabled",
+            detail=detail,
         ),
     )
 

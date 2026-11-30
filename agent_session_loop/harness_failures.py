@@ -42,6 +42,7 @@ MODEL_CAPACITY_MARKER = "model-capacity"
 #: :data:`MODEL_CAPACITY_MARKER` so a caller records the degradation without
 #: re-matching the harness text.
 TRANSPORT_DEGRADATION_MARKER = "transport-degradation"
+CODE_MODE_HOST_DEGRADATION_MARKER = "code-mode-host-unavailable"
 
 #: Marker of the oversized-input rule. A caller that can shrink what it sent and
 #: try again recognizes the refusal here rather than by re-reading the text, the
@@ -62,6 +63,13 @@ _TRANSPORT_DEGRADATION_RE = re.compile(
     r"^\S*\s*(?:ERROR|FATAL)\s+\S*transport\S*[^\n]*?"
     r"(?:transport channel closed|quit with fatal)",
     re.IGNORECASE | re.MULTILINE,
+)
+_ANSI_COLOR_RE = re.compile(r"\x1b\[[0-9;]*m")
+_CODE_MODE_HOST_DEGRADATION_RE = re.compile(
+    r"^\S+\s+ERROR\s+codex_core::tools::router:\s+"
+    r"(?:error=)?failed to spawn code-mode host\b[^\n]*"
+    r"host executable was not found",
+    re.MULTILINE,
 )
 
 # Ordered (marker, reason, retryable, pattern) rules. First match wins, so more
@@ -332,18 +340,22 @@ class DegradationClassification:
 def classify_harness_degradation(
     result: harnesses.HarnessResult,
 ) -> DegradationClassification | None:
-    """Classify a launch-time auxiliary-transport closure, or ``None``.
+    """Classify a recognized launch-time loss of harness capabilities.
 
     Reads stderr as evidence only. The turn keeps whatever status its own output
     and exit code earned; this states what the harness lost on the way up, so a
     recurring closure is recorded rather than silently repeated.
     """
-    text = (result.stderr or "")[:_DEGRADATION_SCAN_MAX_CHARS]
+    text = _ANSI_COLOR_RE.sub("", (result.stderr or "")[:_DEGRADATION_SCAN_MAX_CHARS])
     match = _TRANSPORT_DEGRADATION_RE.search(text)
+    marker = TRANSPORT_DEGRADATION_MARKER
+    if match is None:
+        match = _CODE_MODE_HOST_DEGRADATION_RE.search(text)
+        marker = CODE_MODE_HOST_DEGRADATION_MARKER
     if match is None:
         return None
     return DegradationClassification(
-        marker=TRANSPORT_DEGRADATION_MARKER,
+        marker=marker,
         evidence=_bounded_evidence(text, match),
         affected_turn=result.returncode != 0 or result.timed_out,
     )

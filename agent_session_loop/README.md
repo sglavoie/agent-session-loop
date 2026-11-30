@@ -26,8 +26,22 @@ never consumed. Error wait-ends may retain an existing unconsumed closure;
 timeout-versus-reply arbitration is unchanged. External-write pauses include
 the affected paths and explain explicit `--external-write-root` authorization,
 including unclassified paths with no detected write. A permanent AgentMux
-`runtime_session_ended` failure records one degradation event and status field,
-then suppresses further lifecycle delivery attempts for that run.
+non-delivery acknowledgement records one degradation event and status field,
+then suppresses further lifecycle delivery attempts for that run. Preflight
+probes routing when the environment identifies a managed runtime. AgentMux
+notifications remain optional.
+
+The plan artifact guard records the selected session's completion contract
+digest before launch and after worker exit. A changed contract pauses the run
+before verification. A worker-declared `verify-failed` pause requires
+inspection. Codex's missing code-mode host is recorded as harness degradation.
+The audit evidence index includes each readable turn result.
+
+Review cycles retain the verdict's declared repair groups even when a cap
+prevents planning. A later all-clear review can settle historical findings
+deferrals from those cycles. Repair materialization refuses shell checks that
+pipe `tee` into quiet `grep` under `pipefail`, since a successful test can
+appear to fail when `grep` closes the pipe early.
 
 Turn results measure `total_duration_seconds` through acceptance or paused
 settlement, including verification and retained-work commits. The original

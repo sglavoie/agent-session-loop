@@ -271,7 +271,7 @@ def _prepare_turn_prompt(frame: RunFrame) -> RunResult | LoopSignal | None:
     frame.pending_exception_guard = baselines.pending_exception_guard
     frame.protected_path_baseline = baselines.protected_path_baseline
     frame.plan_artifacts_before = plans_content_hash.session_artifact_digests(
-        frame.before.plan_dir, exclude_session_id=frame.session_id
+        frame.before.plan_dir, selected_session_id=frame.session_id
     )
     return None
 

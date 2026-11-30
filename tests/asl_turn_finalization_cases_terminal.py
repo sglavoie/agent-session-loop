@@ -162,10 +162,7 @@ class TerminalAdjudicationTests(unittest.TestCase):
         self.assertFalse(payload["paused"])
         self.assertEqual("all-complete", payload["reason"])
 
-    def test_a_deferral_that_never_bought_repairs_is_never_redeemed(self) -> None:
-        # A cycle the cap exhausted materialized no repairs, so its broad
-        # failures were never owed to anything; a later all-clear over a
-        # different review cannot retroactively discharge them.
+    def test_a_later_all_clear_redeems_a_deferral_after_the_cycle_cap(self) -> None:
         self.record_deferral()
         self.record_cycle(
             cycle=1,
@@ -182,11 +179,9 @@ class TerminalAdjudicationTests(unittest.TestCase):
         payload = self.state(**self.clear_review())
         adjudication = self.adjudicate(payload)
 
-        self.assertTrue(adjudication.blocked)
-        self.assertEqual(
-            verification_transitions.REQUIRED_CHECKS_INCOMPLETE_REASON,
-            adjudication.blocker.reason,
-        )
+        self.assertFalse(adjudication.blocked)
+        self.assertTrue(payload["ok"])
+        self.assertFalse(payload["paused"])
 
     def test_an_operator_requested_stop_cannot_strand_a_deferral_green(self) -> None:
         # The exact ASI-133 residual: the loop stops for a reason nobody

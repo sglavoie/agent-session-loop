@@ -188,10 +188,10 @@ Rules the answer must satisfy:
   `withdrawn_repair_groups` names children it authored and then rolled back;
   `declared_repair_groups` is the verdict's own grouping (group and finding
   ids, no session id), recorded even when planning failed before any child
-  existed, such as on the repair-group cap. An empty `repair_groups` beside a
-  populated `declared_repair_groups` is that accounting working, not lost
-  groups. A cycle whose verdict passed repair validation but whose record
-  carries none of these lists' groups is still a defect.
+  existed, such as on the repair-group cap or the review-cycle cap. The
+  declared groups are sufficient for a cycle that never authored children.
+  Report missing groups when a validated findings verdict names groups and
+  the cycle record omits them from all three lists.
 - A verification with `passed: false` is never a pass. It may carry an explicit
   `findings-defer-broad-failures` acceptance only when every deferred check is a
   `broad:*` replay under a valid findings verdict. Treat that deferral as

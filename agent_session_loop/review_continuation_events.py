@@ -14,7 +14,6 @@ from . import (
 )
 from .review_continuation_models import (
     REVIEW_CYCLE_DISPOSITION_ALL_CLEAR,
-    REVIEW_CYCLE_DISPOSITION_REPAIRS,
     ReviewEventRecord,
     _nonempty_str,
     _nonnegative_int,
@@ -288,16 +287,13 @@ def cycle_is_all_clear(cycle: Mapping[str, Any]) -> bool:
 
 
 def deferred_review_is_cleared(
-    cycles: Sequence[Mapping[str, Any]], *, review_session_id: Any
+    cycles: Sequence[Mapping[str, Any]], *, review_session_id: Any, run_id: Any = None
 ) -> bool:
     """Whether a review session's deferred broad failures were later closed.
 
-    A findings review that materialized repairs buys its broad gates a delay,
-    not a pass: the promise is that a *later* review of the repaired tree comes
-    back all-clear. Only such a later cycle discharges it. A deferral whose own
-    cycle never materialized repairs — one the cap disabled, exhausted, or left
-    malformed — never bought the delay in the first place and can never be
-    cleared here.
+    An accepted findings deferral stays open until a later validated all-clear.
+    The findings cycle may have stopped before ASL materialized repairs, for
+    example when the repair cap was reached and the work resumed later.
 
     ``cycles`` must be ordered oldest first. The runner reads them from its live
     projection or the append-only event log (so a resumed run sees the cycles a
@@ -305,19 +301,18 @@ def deferred_review_is_cleared(
     audit input. Both ask this one question so a run and its auditor can never
     disagree about whether a deferral was earned.
     """
-    source_index = next(
-        (
-            index
-            for index, cycle in enumerate(cycles)
-            if str(cycle.get("review_session_id")) == str(review_session_id)
-            and cycle.get("outcome") == review.REVIEW_OUTCOME_FINDINGS
-            and cycle.get("disposition") == REVIEW_CYCLE_DISPOSITION_REPAIRS
-        ),
-        None,
-    )
-    if source_index is None:
+    if not review_session_id:
         return False
-    return any(cycle_is_all_clear(cycle) for cycle in cycles[source_index + 1 :])
+    later_all_clear = False
+    for cycle in reversed(cycles):
+        if (
+            str(cycle.get("review_session_id")) == str(review_session_id)
+            and cycle.get("outcome") == review.REVIEW_OUTCOME_FINDINGS
+            and (not run_id or not cycle.get("run_id") or cycle["run_id"] == run_id)
+        ):
+            return later_all_clear
+        later_all_clear = later_all_clear or cycle_is_all_clear(cycle)
+    return False
 
 
 def repeated_finding_positions(

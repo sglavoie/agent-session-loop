@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+
 from .contract_models import _FENCE_RE, COMPLETION_CONTRACT_HEADING
 from .contract_models import fenced_line_flags as fenced_line_flags
 from .plans_errors import PlanError
@@ -52,6 +54,23 @@ def completion_contract_heading_indices(
         for index in range(limit)
         if not fenced[index] and lines[index].strip() == COMPLETION_CONTRACT_HEADING
     ]
+
+
+def completion_contract_sha256(text: str) -> str:
+    """Hash the sections the contract parser can see outside the final handoff."""
+    lines = text.splitlines()
+    handoff_start = _final_handoff_start(lines)
+    end = len(lines) if handoff_start is None else handoff_start
+    fenced = fenced_line_flags(lines)
+    sections = [
+        "\n".join(
+            lines[
+                start : _section_end(lines, start, max_level=2, end=end, fenced=fenced)
+            ]
+        ).rstrip()
+        for start in completion_contract_heading_indices(lines, end)
+    ]
+    return hashlib.sha256("\0".join(sections).encode("utf-8")).hexdigest()
 
 
 def strip_completion_contract_sections(lines: list[str]) -> tuple[list[str], int]:

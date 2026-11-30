@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import shlex
 from collections.abc import Sequence
 from pathlib import PurePath
 
@@ -66,3 +67,50 @@ def clean_tree_gate(argv: Sequence[str]) -> bool:
             "!=",
         )
     )
+
+
+def pipefail_quiet_grep_gate(argv: Sequence[str]) -> bool:
+    """Recognize a shell check where a quiet grep can SIGPIPE an upstream tee."""
+    if len(argv) < 3 or PurePath(argv[0]).name not in {"bash", "sh", "zsh", "ksh"}:
+        return False
+    if not re.fullmatch(r"-[a-zA-Z]*c[a-zA-Z]*", argv[1]):
+        return False
+    # Keep quotes in the token stream so a quoted pipe or semicolon in a
+    # command argument cannot become a pipeline or command boundary.
+    lexer = shlex.shlex(argv[2].replace("\\\n", ""), punctuation_chars=";&|()\n")
+    lexer.whitespace = " \t\r"
+    lexer.whitespace_split = True
+    try:
+        tokens = list(lexer)
+    except ValueError:
+        return False
+
+    pipefail = False
+    previous_stage: list[str] = []
+    stage: list[str] = []
+    for token in [*tokens, ";"]:
+        if not token or any(char not in ";&|()\n" for char in token):
+            stage.append(token)
+            continue
+        if len(stage) == 3 and stage[0] == "set" and stage[2] == "pipefail":
+            if re.fullmatch(r"-[a-zA-Z]*o", stage[1]):
+                pipefail = True
+            elif stage[1] == "+o":
+                pipefail = False
+        if (
+            pipefail
+            and previous_stage
+            and stage
+            and PurePath(previous_stage[0]).name == "tee"
+            and PurePath(stage[0]).name == "grep"
+        ):
+            for option in stage[1:]:
+                if option == "--":
+                    break
+                if option in {"--quiet", "--silent"} or re.fullmatch(
+                    r"-[EFiavx]*q[EFiavx]*", option
+                ):
+                    return True
+        previous_stage = stage if token == "|" else []
+        stage = []
+    return False

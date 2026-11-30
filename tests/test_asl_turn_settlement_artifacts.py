@@ -41,11 +41,12 @@ class StatusRefusalArtifactAdjudicationTests(SettlementTestCase):
             _REAL_PLAN_ARTIFACT_GUARD,
         )
         self.appended_notes: list[Any] = []
-        self.patch(
-            handoff_correction,
-            "_append_handoff_note",
-            lambda *args, **kwargs: self.appended_notes.append((args, kwargs)),
-        )
+
+        def _record_note(lines: list[str], **kwargs: Any) -> list[str]:
+            self.appended_notes.append(kwargs)
+            return lines
+
+        self.patch(handoff_correction, "_append_handoff_note", _record_note)
         pauses = self.ctx.pauses
         payload = self.ctx.payload
 
@@ -61,7 +62,7 @@ class StatusRefusalArtifactAdjudicationTests(SettlementTestCase):
 
     def digests(self, exclude: str = "1") -> dict[str, str]:
         return plans_content_hash.session_artifact_digests(
-            self.plan_dir, exclude_session_id=exclude
+            self.plan_dir, selected_session_id=exclude
         )
 
     def rewrite(self, session_number: str) -> None:
@@ -114,6 +115,49 @@ class StatusRefusalArtifactAdjudicationTests(SettlementTestCase):
 
         self.assertEqual(turn_settlement.ACTION_STOP, settlement.action)
         self.assert_passed_adjudicated_only("no-status-change")
+
+    def test_selected_contract_edit_is_refused_before_verification(self) -> None:
+        path = self.plan_dir / "session-1.md"
+        pending = path.read_text(encoding="utf-8").replace(
+            "- **Status**: complete", "- **Status**: pending"
+        )
+        contract = (
+            "## Completion Contract\n\n"
+            "### Done When\n\n- The required file exists.\n\n"
+            "### Verify\n\n"
+            '```json\n{"checks":[{"type":"file_exists","path":"required.txt"}]}\n'
+            "```\n\n"
+        )
+        pending = pending.replace("## Handoff", f"{contract}## Handoff")
+        path.write_text(pending, encoding="utf-8")
+        before = plans_snapshot.inspect_plan(self.plan_dir)
+        digests_before = self.digests()
+        path.write_text(
+            pending.replace("required.txt", "easier.txt").replace(
+                "- **Status**: pending", "- **Status**: complete"
+            ),
+            encoding="utf-8",
+        )
+
+        self.settle(
+            before=before,
+            after=plans_snapshot.inspect_plan(self.plan_dir),
+            plan_artifacts_before=digests_before,
+            plan_artifacts_written_by_runner=("session-1.md",),
+        )
+
+        guard = self.turn_payload["plan_artifact_guard"]
+        self.assertFalse(guard["passed"])
+        self.assertEqual(["session-1.md"], guard["changed_artifacts"])
+        self.assertNotEqual(
+            guard["selected_contract_sha256_before"],
+            guard["selected_contract_sha256_after"],
+        )
+        self.assertEqual("plan-artifact-tampered", self.ctx.payload["pause_reason"])
+        self.assertEqual(
+            "pending",
+            plans_payloads.status_map(plans_snapshot.inspect_plan(self.plan_dir))["1"],
+        )
 
     def test_foreign_packet_write_on_no_status_change_is_convicted(self) -> None:
         digests_before = self.digests()

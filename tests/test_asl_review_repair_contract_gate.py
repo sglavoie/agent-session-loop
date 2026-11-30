@@ -22,6 +22,27 @@ ASL_TEST_LANE = "integration"
 class ReviewRepairContractGateTests(ContractGateFixtures, unittest.TestCase):
     """Gate repair children on their verification contracts."""
 
+    def test_pipefail_quiet_grep_is_refused_before_authoring(self) -> None:
+        self._write_plan_with_check(
+            {
+                "type": "command",
+                "name": "test-output",
+                "argv": [
+                    "bash",
+                    "-lc",
+                    "set -o pipefail; go test ./... | tee /dev/stderr | grep -q PASS",
+                ],
+            }
+        )
+        before = self._plan_bytes()
+
+        result = self._materialize()
+
+        self.assertEqual(review_repair.REVIEW_REPAIR_REASON_MALFORMED, result.reason)
+        self.assertIn("SIGPIPE", result.error or "")
+        self.assertEqual((), result.children)
+        self.assertEqual(before, self._plan_bytes())
+
     def test_an_unresolvable_check_cwd_is_refused_before_authoring(self) -> None:
         self._write_plan_with_check(
             {

@@ -8,6 +8,7 @@ from typing import Any
 
 from . import (
     contracts,
+    verification_command_semantics,
     workspaces,
 )
 from . import (
@@ -115,6 +116,13 @@ def _merge_verification_checks(
         if not isinstance(parsed, contracts.CommandCheck):
             merged.append(payload)
             continue
+        if verification_command_semantics.pipefail_quiet_grep_gate(parsed.argv):
+            raise repair_models.ReviewRepairError(
+                f"repair group {group!r} check {parsed.name!r} uses quiet grep "
+                "after tee under pipefail. Grep can close the pipe early and "
+                "fail the check with SIGPIPE even when the test passes. Use "
+                "a full-stream match such as grep -- PATTERN >/dev/null."
+            )
         identity = (parsed.repo, parsed.argv, parsed.cwd or ".")
         previous = commands_by_identity.get(identity)
         if previous is None:

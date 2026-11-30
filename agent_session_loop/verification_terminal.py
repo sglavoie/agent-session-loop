@@ -145,7 +145,7 @@ def unresolved_deferred_verifications(
             continue
         seen.add((run_id, session_id))
         if review_continuation.deferred_review_is_cleared(
-            cycles, review_session_id=session_id
+            cycles, review_session_id=session_id, run_id=run_id
         ):
             continue
         unresolved.append(

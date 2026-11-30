@@ -248,11 +248,18 @@ def _advance_review_cycle(
     cycle_record["worktree_dirty"] = repo_state.get("worktree_dirty")
     cycle_record["dirty_paths"] = repo_state.get("dirty_paths")
     repository_bases = turn_payload.get("review_repository_bases")
+    raw_findings = verdict.get("findings")
+    findings = raw_findings if isinstance(raw_findings, list) else []
     if isinstance(repository_bases, list):
         cycle_record["repositories"] = repository_bases
-        findings = verdict.get("findings")
-        if isinstance(findings, list):
+        if isinstance(raw_findings, list):
             cycle_record["findings"] = findings
+    # This is the validated verdict's grouping, even when the cycle stops
+    # before planning any children. Only materialization records an attempt.
+    if fingerprints and verdict.get("passed") is True:
+        cycle_record["declared_repair_groups"] = _declared_repair_groups(
+            tuple(findings)
+        )
 
     def record_and_complete(
         transition: review_transitions.ReviewCycleTransition,
@@ -282,13 +289,7 @@ def _advance_review_cycle(
         review_session_id=session_id,
     )
     declared_repair_groups = _declared_repair_groups(planning.validated_findings)
-    if declared_repair_groups:
-        # ASI-147: the verdict's own grouping, recorded whether or not planning
-        # went on to specify children. A cap or conflict refusal fails planning
-        # before any child exists, so neither ``repair_groups`` (what the cycle
-        # materialized) nor ``withdrawn_repair_groups`` (what it authored and
-        # took back) can carry it. These entries name no child session, so
-        # ``review_continuation.repair_group_attempts()`` never counts them.
+    if declared_repair_groups and "declared_repair_groups" not in cycle_record:
         cycle_record["declared_repair_groups"] = declared_repair_groups
     if planning.ok and planning.reason == review_repair.REVIEW_REPAIR_REASON_OK:
         historical_attempts = review_continuation.repair_group_attempts(

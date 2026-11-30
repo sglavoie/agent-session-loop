@@ -266,7 +266,9 @@ turn outcomes off it too.
 require inspection when `verification_repair_exhausted` is true; an exhausted
 repair budget is never automatically retried. `policy_version: 6` applies the
 same rule to `review_verdict_repair_exhausted`, which the review-verdict repair
-loop records under the same `verify-failed` reason.
+loop records under the same `verify-failed` reason. `policy_version: 7`
+also requires inspection when the worker explicitly reports a `verify-failed`
+pause.
 
 Every pause with `requires_user` also populates the state payload's
 `action_required` block (`source: pause`), echoing the pause reason, message,

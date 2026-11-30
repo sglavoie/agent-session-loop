@@ -13,6 +13,7 @@ from .contract_markdown import (
     _locate_json_block,
     _section_end,
     completion_contract_heading_indices,
+    completion_contract_sha256,
 )
 from .contract_models import (
     COMPLETION_CONTRACT_HEADING,
@@ -242,9 +243,12 @@ def recipe_total_budget_seconds(
 
 
 def read_completion_contract(
-    plan_dir: str | Path, session_id: int | str | SessionId
+    plan_dir: str | Path,
+    session_id: int | str | SessionId,
+    *,
+    expected_sha256: str | None = None,
 ) -> CompletionContract | None:
-    """Read and parse the completion contract for a session in a plan directory."""
+    """Read the completion contract and, when pinned, verify the text parsed."""
     canonical_id = parse_session_id(session_id)
     canonical_dir = canonicalize_path(plan_dir)
     session_path = canonical_dir / session_id_to_filename(canonical_id)
@@ -256,6 +260,14 @@ def read_completion_contract(
         ) from error
     except (OSError, UnicodeDecodeError) as error:
         raise PlanError(f"cannot read {session_path}: {error}") from error
+    if (
+        expected_sha256 is not None
+        and completion_contract_sha256(text) != expected_sha256
+    ):
+        raise PlanError(
+            f"session {canonical_id.value} completion contract changed "
+            "before verification"
+        )
     registry = read_repository_registry(canonical_dir)
     return parse_completion_contract(
         text,

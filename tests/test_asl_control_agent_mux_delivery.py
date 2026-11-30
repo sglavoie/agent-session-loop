@@ -32,6 +32,11 @@ class AgentMuxNotificationIntegrationTestsPart2(
     def test_ended_runtime_disables_delivery_for_this_run_and_surfaces_degradation(
         self,
     ) -> None:
+        for reason in ("runtime_session_ended", "missing_runtime_session"):
+            with self.subTest(reason=reason):
+                self.assert_run_delivery_degraded(reason)
+
+    def assert_run_delivery_degraded(self, reason: str) -> None:
         failure = subprocess.CompletedProcess(
             ["/opt/amx"],
             2,
@@ -39,7 +44,7 @@ class AgentMuxNotificationIntegrationTestsPart2(
                 {
                     "status": "permanent_failure",
                     "retryable": False,
-                    "reason": "runtime_session_ended",
+                    "reason": reason,
                 }
             ),
             stderr="",
@@ -64,6 +69,7 @@ class AgentMuxNotificationIntegrationTestsPart2(
                 run_persistence._notify_agent_mux_loop_started(payload, persistence)
                 self.assertEqual(2, run.call_count)
             self.assertEqual("new-run", payload["agent_mux_degradation"]["run_id"])
+            self.assertEqual(reason, payload["agent_mux_degradation"]["reason"])
             records = read_jsonl(Path(payload["events_path"]))
             self.assertEqual(2, sum(r["name"] == "agent_mux_degraded" for r in records))
 
@@ -309,7 +315,7 @@ class AgentMuxNotificationIntegrationTestsPart2(
             event_text = Path(str(payload["events_path"])).read_text(encoding="utf-8")
             self.assertNotIn("/Users/example", event_text)
             self.assertNotIn("sensitive diagnostic", event_text)
-            outcome = json.loads(event_text)["payload"]
+            outcome = json.loads(event_text.splitlines()[0])["payload"]
             self.assertEqual("permanent_failure", outcome["final_status"])
             self.assertEqual("unspecified", outcome["reason"])
             self.assertEqual("permanent_outcome", outcome["error_classification"])

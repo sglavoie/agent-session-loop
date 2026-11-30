@@ -7,6 +7,7 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from agent_session_loop import (
     harness_compatibility,
@@ -249,7 +250,9 @@ class PreflightEnvironmentTests(unittest.TestCase):
 
     def test_env_amx_present_emits_green(self) -> None:
         path_str = self._path_with("amx")
-        with patched_env(PATH=path_str):
+        with patched_env(
+            PATH=path_str, ASL_AGENT_MUX_NOTIFY="on", AMX_RUNTIME_SESSION_ID=""
+        ):
             report = preflight.run_environment_preflight(
                 self.plan_dir, state_dir=self.xdg_state
             )
@@ -257,11 +260,12 @@ class PreflightEnvironmentTests(unittest.TestCase):
         self.assertEqual(1, len(amx_findings))
         self.assertEqual("green", amx_findings[0].severity)
         self.assertIn("available", amx_findings[0].message)
+        self.assertIn("no Agent Mux runtime session", amx_findings[0].detail or "")
 
     def test_env_amx_absent_emits_green(self) -> None:
         empty_path = self.tmp_path / "empty-path"
         empty_path.mkdir()
-        with patched_env(PATH=str(empty_path)):
+        with patched_env(PATH=str(empty_path), ASL_AGENT_MUX_NOTIFY="on"):
             report = preflight.run_environment_preflight(
                 self.plan_dir, state_dir=self.xdg_state
             )
@@ -269,6 +273,23 @@ class PreflightEnvironmentTests(unittest.TestCase):
         self.assertEqual(1, len(amx_findings))
         self.assertEqual("green", amx_findings[0].severity)
         self.assertIn("not on PATH", amx_findings[0].message)
+
+    def test_env_amx_probes_a_managed_runtime_without_gating_readiness(self) -> None:
+        path_str = self._path_with("amx")
+        with (
+            patched_env(
+                PATH=path_str,
+                ASL_AGENT_MUX_NOTIFY="on",
+                AMX_RUNTIME_SESSION_ID="rs-test",
+            ),
+            mock.patch.object(preflight_environment.subprocess, "run") as probe,
+        ):
+            probe.return_value.returncode = 2
+            [finding] = preflight_environment._check_env_amx()
+
+        self.assertEqual("green", finding.severity)
+        self.assertIn("reachability could not be confirmed", finding.detail or "")
+        self.assertEqual(["debug", "probe", "--json"], probe.call_args.args[0][1:])
 
     def test_env_turn_budget_green_with_pending_count(self) -> None:
         report = preflight.run_environment_preflight(

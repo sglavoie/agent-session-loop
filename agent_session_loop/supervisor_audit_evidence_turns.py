@@ -167,6 +167,7 @@ def _turn_section(collector: _Collector, directory: Path) -> dict[str, Any]:
         "name": directory.name,
     }
     if isinstance(result, Mapping):
+        collector.reference(directory / state.RESULT_FILE_NAME, kind="artifact")
         _reference_verification_stderr(collector, result)
         turn["result"] = collector.redact(result)
         turn["anomalous"] = _turn_shows_failure(result)

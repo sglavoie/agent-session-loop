@@ -147,6 +147,12 @@ class ReviewCycleCapTests(RepairCycleFixtures, unittest.TestCase):
             review_continuation.REVIEW_CYCLE_DISPOSITION_CAP_EXHAUSTED,
             cycles[1]["disposition"],
         )
+        self.assertTrue(cycles[1]["declared_repair_groups"])
+        self.assertEqual(
+            cycles[1]["declared_repair_groups"],
+            self._review_cycle_events()[-1]["declared_repair_groups"],
+        )
+        self.assertFalse(cycles[1]["repair_session_ids"])
         # The new finding is introduced, not repeated.
         self.assertEqual([], cycles[1]["repeated_findings"])
         self.assertEqual(cycles[1]["fingerprints"], cycles[1]["introduced_findings"])

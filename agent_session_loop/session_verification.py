@@ -339,7 +339,13 @@ def _enforce_session_verification(
     contract: contracts.CompletionContract | None
     contract_error: str | None = None
     try:
-        contract = contracts.read_completion_contract(before.plan_dir, session_id)
+        contract = contracts.read_completion_contract(
+            before.plan_dir,
+            session_id,
+            expected_sha256=turn_payload.get("plan_artifact_guard", {}).get(
+                "selected_contract_sha256_before"
+            ),
+        )
     except plans_errors.PlanError as error:
         contract, contract_error = None, str(error)
 

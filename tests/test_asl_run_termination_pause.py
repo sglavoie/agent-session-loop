@@ -31,6 +31,20 @@ ASL_TEST_PORTABLE = True
 class PauseWriteTests(_TerminationCase):
     """The pause block, its policy, and the event that publishes it."""
 
+    def test_worker_declared_verification_pause_requires_inspection(self) -> None:
+        run_termination.set_pause(
+            self.payload,
+            reason="verify-failed",
+            message="verify-failed - Firefox cannot launch",
+            details={"session": 10, "source": "last_message"},
+        )
+
+        policy = self.payload["pause_policy"]
+        self.assertFalse(policy["recoverable"])
+        self.assertTrue(policy["requires_user"])
+        self.assertEqual(0, policy["max_retries"])
+        self.assertEqual("inspect", self.payload["action_required"]["user_action"])
+
     def test_external_authority_remediation_names_captured_and_unwritten_paths(
         self,
     ) -> None:

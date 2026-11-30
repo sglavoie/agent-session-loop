@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 from pathlib import Path
 
+from .contract_markdown import completion_contract_sha256
 from .contract_models import fenced_line_flags
 from .plans_discovery import (
     discover_session_files,
@@ -87,7 +88,7 @@ def session_artifact_digests(
     plan_dir: str | Path,
     sessions: tuple[SessionFile, ...] | None = None,
     *,
-    exclude_session_id: str | None = None,
+    selected_session_id: str | None = None,
 ) -> dict[str, str]:
     """Digest each session artifact on its own, keyed by plan-relative name.
 
@@ -97,7 +98,8 @@ def session_artifact_digests(
     whitespace-only edit still registers. An unreadable file maps to
     `UNREADABLE_ARTIFACT_DIGEST` instead of raising, so a file that vanishes
     mid-turn compares unequal against a readable capture rather than
-    collapsing the comparison.
+    collapsing the comparison. For the selected session, only its completion
+    contract is protected and the expansion is omitted.
     """
     canonical_dir = canonicalize_path(plan_dir)
     selected_sessions = (
@@ -107,7 +109,8 @@ def session_artifact_digests(
     for session in sorted(
         selected_sessions, key=lambda session: session.session_id.sort_key
     ):
-        if exclude_session_id is not None and session.id == exclude_session_id:
+        if session.id == selected_session_id:
+            digests[session.filename] = _completion_contract_digest(session.path)
             continue
         relative_names = [session.filename]
         expansion_name = session.expansion_filename
@@ -116,6 +119,14 @@ def session_artifact_digests(
         for relative_name in relative_names:
             digests[relative_name] = _artifact_digest(canonical_dir / relative_name)
     return digests
+
+
+def _completion_contract_digest(path: Path) -> str:
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError, UnicodeDecodeError:
+        return UNREADABLE_ARTIFACT_DIGEST
+    return completion_contract_sha256(text)
 
 
 def _artifact_digest(path: Path) -> str:

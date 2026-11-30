@@ -358,12 +358,12 @@ def notify_loop(
     def record_outcome(outcome: dict[str, Any]) -> None:
         degraded = (
             outcome.get("final_status") == STATUS_PERMANENT_FAILURE
-            and outcome.get("reason") == "runtime_session_ended"
+            and outcome.get("error_classification") == "permanent_outcome"
         )
         if degraded:
             payload["agent_mux_degradation"] = {
                 "run_id": payload.get("run_id"),
-                "reason": "runtime_session_ended",
+                "reason": outcome.get("reason"),
                 "detected_at": clock.isoformat(clock.utc_now()),
                 "source_event_id": outcome.get("source_event_id"),
             }
@@ -398,7 +398,6 @@ def notify_loop(
         return (
             isinstance(degradation, Mapping)
             and degradation.get("run_id") == payload.get("run_id")
-            and degradation.get("reason") == "runtime_session_ended"
         ) or (cancelled is not None and cancelled())
 
     notify(
