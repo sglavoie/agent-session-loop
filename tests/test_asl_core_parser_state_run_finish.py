@@ -137,6 +137,35 @@ class ParserAndStateTests(ParserAndStateTestsBase):
         self.assertEqual("flag", projection[0]["model_source"])
         self.assertEqual(["claude-opus-5"], projection[0]["observed_models"])
 
+    def test_a_request_the_harness_contradicted_is_flagged(self) -> None:
+        projection = self._fold(
+            self._turn(model="gpt-6.2-astra", model_source="codex_config"),
+            self._turn(model="gpt-6.2-astra", model_source="codex_config"),
+        )
+
+        # The request still outranks the observation, but not silently.
+        self.assertEqual("gpt-6.2-astra", projection[0]["model"])
+        self.assertEqual("codex_config", projection[0]["model_source"])
+        self.assertTrue(projection[0]["requested_observed_mismatch"])
+
+    def test_a_request_the_harness_confirmed_is_not_flagged(self) -> None:
+        projection = self._fold(
+            self._turn(model="claude-opus-5", model_source="flag", observed_model=None),
+            self._turn(model="claude-opus-5", model_source="flag"),
+        )
+
+        self.assertFalse(projection[0]["requested_observed_mismatch"])
+
+    def test_an_unresolved_request_is_never_a_mismatch(self) -> None:
+        resolved = self._fold(self._turn())
+        disagreeing = self._fold(
+            self._turn(), self._turn(observed_model="claude-opus-4-7")
+        )
+
+        # Unresolved means nothing was asked for, so nothing was contradicted.
+        self.assertFalse(resolved[0]["requested_observed_mismatch"])
+        self.assertFalse(disagreeing[0]["requested_observed_mismatch"])
+
     def test_disagreeing_observations_leave_the_request_standing(self) -> None:
         projection = self._fold(
             self._turn(), self._turn(observed_model="claude-opus-4-7")

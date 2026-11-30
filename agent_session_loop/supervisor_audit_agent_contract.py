@@ -178,7 +178,11 @@ Rules the answer must satisfy:
   aliases `model`/`model_source`) describe the requested default. Per-role
   `model_projection` is authoritative for the effective model. An unresolved
   requested default beside a resolved effective role model is not a
-  contradiction.
+  contradiction. A role whose explicit request differs from what its harness
+  reported keeps the request as `model` and carries
+  `requested_observed_mismatch: true`; that flagged mismatch is surfaced
+  evidence, not a truthfulness defect. Report a defect only when a request and
+  an observation disagree and the flag is false or absent.
 - A `review_cycles` record keeps three repair lists apart. `repair_groups` and
   `repair_session_ids` name only the children the cycle kept on disk;
   `withdrawn_repair_groups` names children it authored and then rolled back;

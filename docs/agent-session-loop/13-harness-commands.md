@@ -276,7 +276,10 @@ own answer and an observation cannot outrank it, while an `unresolved` request
 resolves to the observation when every turn of that role reported the same
 model, with source `harness_reported`. Disagreeing observations resolve to
 nothing and leave the unresolved request standing, because two answers are not
-an answer. The projection accumulates turn by turn rather than being recomputed
+an answer. Every record also carries `requested_observed_mismatch`, true when an
+explicit (not `unresolved`) request differs from any model the harness reported
+for that role, so a request that outranks a contrary observation is flagged
+rather than silent. The projection accumulates turn by turn rather than being recomputed
 from the retained turn list, so trimming old turns cannot erase what the run
 already observed. The supervisor audit reads it in the `state` section beside
 `model` and `observed_model`.

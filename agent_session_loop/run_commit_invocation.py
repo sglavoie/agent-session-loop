@@ -66,9 +66,14 @@ def _resolved_model_record(record: dict[str, Any]) -> dict[str, Any]:
     # it. Only an unresolved request is open for an observation to settle, and
     # only when every turn of the role agreed on the same model — disagreement
     # means the role has no single answer, not that the last one wins.
-    resolved = (
-        record["requested_model_source"] == config.MODEL_SOURCE_UNRESOLVED
-        and len(observed) == 1
+    unresolved = record["requested_model_source"] == config.MODEL_SOURCE_UNRESOLVED
+    resolved = unresolved and len(observed) == 1
+    # The request still wins, but never silently: when the harness reported a
+    # model other than an explicit request (an alias, a server-side
+    # substitution, a stale config), the record says so, so the effective
+    # `model` is never read as the harness's own account of what ran.
+    mismatch = not unresolved and any(
+        model != record["requested_model"] for model in observed
     )
     return {
         **record,
@@ -78,6 +83,7 @@ def _resolved_model_record(record: dict[str, Any]) -> dict[str, Any]:
             if resolved
             else record["requested_model_source"]
         ),
+        "requested_observed_mismatch": mismatch,
     }
 
 
