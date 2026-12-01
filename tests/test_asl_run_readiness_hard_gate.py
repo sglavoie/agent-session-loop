@@ -25,6 +25,36 @@ ASL_TEST_LANE = "integration"
 class RunReadinessHardGateTests(RunReadinessGateFixture):
     """The hard gate refuses unsafe plans and redirects before a harness launches."""
 
+    def test_cached_readiness_does_not_admit_duplicate_python_inline_flag(self) -> None:
+        self._write_plan(
+            contracts_by_id={
+                "1": _contract_block(
+                    json.dumps(
+                        {
+                            "type": "command",
+                            "name": "assignment-filing",
+                            "argv": ["python3", "-B", "-c", "-c", "filingCheck"],
+                        }
+                    ),
+                    session="1",
+                )
+            },
+        )
+
+        completed, payload = self._run()
+
+        self.assertEqual(1, completed.returncode, completed.stderr)
+        self.assertEqual("not-loop-ready", payload["pause_reason"])
+        self.assertEqual([], payload["turns"])
+        finding = next(
+            row
+            for row in payload["readiness_gate"]["findings"]
+            if row["category"] == "malformed-contract"
+        )
+        self.assertEqual("1", finding["session_id"])
+        self.assertIn("assignment-filing", finding["message"])
+        self.assertIn("Python -c must be followed", finding["message"])
+
     def test_allow_not_loop_ready_lets_run_proceed_and_reports_findings(
         self,
     ) -> None:

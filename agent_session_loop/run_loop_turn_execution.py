@@ -6,8 +6,10 @@ import functools
 
 from . import (
     conversation_resume,
+    durability,
     events,
     mailbox_models,
+    mailbox_plan_guard,
     mailbox_waits,
     plans_handoff,
     plans_payloads,
@@ -29,6 +31,9 @@ from .run_loop_frame import LoopSignal, RunFrame, RunResult
 
 def _execute_turn(frame: RunFrame) -> RunResult | LoopSignal | None:
     """Launch the harness turn, finalize it and enforce the post-turn guards."""
+    if frame.mailbox_enabled:
+        baseline = frame.paths["artifact_dir"] / mailbox_plan_guard.BASELINE_NAME
+        durability.write_json_file(baseline, frame.plan_artifacts_before, durable=True)
     # Started before the launch, not after it: a correction submitted
     # against this turn's identity can land the instant that identity is
     # published, and the gate's own bind wait is what holds such an
@@ -172,6 +177,12 @@ def _execute_turn(frame: RunFrame) -> RunResult | LoopSignal | None:
     frame.after = finalization.after
     frame.plan_error = finalization.plan_error
     frame.turn_payload = finalization.turn_payload
+    if frame.mailbox_enabled:
+        refusal = mailbox_plan_guard.read_worker_refusal(
+            frame.paths["artifact_dir"] / mailbox_plan_guard.REFUSAL_NAME
+        )
+        if refusal is not None:
+            frame.turn_payload[mailbox_plan_guard.REFUSAL_FIELD] = refusal
     if frame.turn_redirect.redirected or frame.turn_redirect.to_payload()["refused"]:
         # Recorded ahead of every guard because this is what names the
         # turn's disposition: `_terminating_result_disposition` reads

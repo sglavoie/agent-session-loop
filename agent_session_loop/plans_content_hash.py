@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+from collections.abc import Mapping
 from pathlib import Path
 
 from .contract_markdown import completion_contract_sha256
@@ -119,6 +120,17 @@ def session_artifact_digests(
         for relative_name in relative_names:
             digests[relative_name] = _artifact_digest(canonical_dir / relative_name)
     return digests
+
+
+def changed_session_artifacts(
+    before: Mapping[str, str], after: Mapping[str, str]
+) -> list[str]:
+    """Name all protected artifacts added, removed or changed since capture."""
+    return sorted(
+        name
+        for name in before.keys() | after.keys()
+        if before.get(name) != after.get(name)
+    )
 
 
 def _completion_contract_digest(path: Path) -> str:

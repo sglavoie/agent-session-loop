@@ -11,6 +11,7 @@ from . import (
     guards,
     guidance_delivery,
     harnesses,
+    mailbox_plan_guard,
     plans_content_hash,
     redirect_continuation,
     redirect_store_models,
@@ -134,6 +135,10 @@ def _prepare_turn_prompt(frame: RunFrame) -> RunResult | LoopSignal | None:
         cwd=frame.cwd,
     )
     frame.active_turn = turn_record.payload
+    if frame.mailbox_enabled:
+        frame.active_turn[mailbox_plan_guard.BASELINE_FIELD] = str(
+            frame.paths["artifact_dir"] / mailbox_plan_guard.BASELINE_NAME
+        )
     frame.total_sessions = turn_record.total_sessions
     log_stream_callback = turn_execution_artifacts.prepare_stream_logs(frame.paths)
     frame.mailbox_poll.set_context(frame.active_turn)
@@ -189,7 +194,7 @@ def _prepare_turn_prompt(frame: RunFrame) -> RunResult | LoopSignal | None:
             turn_index=frame.turn_index,
             state_dir=frame.args.state_dir,
         ),
-        poll_callback=frame.mailbox_poll,
+        poll_callback=functools.partial(_poll_turn_controls, frame),
         poll_interval=turn_execution_constants.LIVE_CONTROL_POLL_INTERVAL_SECONDS,
         wakeup=frame.wakeup,
     )
@@ -274,6 +279,15 @@ def _prepare_turn_prompt(frame: RunFrame) -> RunResult | LoopSignal | None:
         frame.before.plan_dir, selected_session_id=frame.session_id
     )
     return None
+
+
+def _poll_turn_controls(frame: RunFrame) -> None:
+    if frame.mailbox_enabled and not frame.abort_signal.armed:
+        refusal_path = frame.paths["artifact_dir"] / mailbox_plan_guard.REFUSAL_NAME
+        if mailbox_plan_guard.read_worker_refusal(refusal_path) is not None:
+            frame.abort_signal.arm(mailbox_plan_guard.REASON)
+            return
+    frame.mailbox_poll()
 
 
 def _stage_turn_launch(frame: RunFrame) -> RunResult | LoopSignal | None:

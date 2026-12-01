@@ -3,19 +3,24 @@
 from __future__ import annotations
 
 import json
+import subprocess
+import time
 import unittest
+from pathlib import Path
 
 import tests.reply_flow_support as rfs
 from agent_session_loop import (
     control_queue,
     events,
     mailbox,
+    mailbox_appenders,
     mailbox_vocabulary,
     run_prompts,
     state,
 )
 from tests.reply_flow_support import (
     LOOP_RUN_TIMEOUT_SECONDS,
+    QUESTION_PUBLISH_TIMEOUT_SECONDS,
 )
 from tests.support import (
     read_jsonl,
@@ -26,6 +31,86 @@ ASL_TEST_LANE = "integration"
 
 class EndToEndLiveResolutionTests(rfs.EndToEndReplyResumeCase):
     """Subprocess coverage for pauses and live mailbox resolutions."""
+
+    def _start_worker_wait(self) -> tuple[subprocess.Popen[str], str]:
+        self.fake_codex.write_text(
+            f"""#!/usr/bin/env python3
+import subprocess
+import sys
+from pathlib import Path
+from fake_codex_common import _mark_complete
+
+if sys.argv[1:2] != ['exec']:
+    raise SystemExit(2)
+
+plan = Path({str(self.plan_dir)!r})
+answer = subprocess.run([
+    sys.executable, '-m', 'agent_session_loop', 'ask', str(plan), 'Decision?',
+    '--state-dir', {str(self.state_dir)!r}, '--wait', '--json',
+], capture_output=True, text=True)
+(plan / 'wait-returned.txt').write_text(str(answer.returncode))
+if answer.returncode == 0:
+    (plan / 'delivered.txt').write_text(answer.stdout)
+    _mark_complete(plan / 'session-1.md')
+""",
+            encoding="utf-8",
+        )
+        process = self._start_live_mailbox_run()
+        deadline = time.monotonic() + QUESTION_PUBLISH_TIMEOUT_SECONDS
+        while process.poll() is None and time.monotonic() < deadline:
+            view = mailbox.read_mailbox(self.plan_dir, state_dir=self.state_dir)
+            for question in view.unanswered_questions:
+                if question.waiter_origin == mailbox_vocabulary.WAITER_ORIGIN_WORKER:
+                    return process, question.id
+            time.sleep(0.02)
+        self.fail("worker did not enter a live mailbox wait")
+
+    def test_worker_wait_refuses_reply_after_protected_sibling_changes(self) -> None:
+        self._write_plan(statuses=("pending", "pending"))
+        process, question = self._start_worker_wait()
+        sibling = self.plan_dir / "session-2.md"
+        sibling.write_text(sibling.read_text(encoding="utf-8") + "\nNew note.\n")
+        reply = mailbox_appenders.append_reply(
+            self.plan_dir, question, "Proceed.", state_dir=self.state_dir
+        )
+
+        stdout, stderr = process.communicate(timeout=LOOP_RUN_TIMEOUT_SECONDS)
+
+        self.assertEqual(1, process.returncode, stderr or stdout)
+        payload = json.loads(stdout)
+        self.assertEqual("plan-artifact-tampered", payload["pause_reason"])
+        self.assertEqual([sibling.name], payload["pause_details"]["changed_artifacts"])
+        self.assertIn("Run preflight", payload["pause_message"])
+        self.assertEqual(1, len(payload["turns"]))
+        turn = payload["turns"][0]
+        self.assertEqual("aborted", turn["plan_artifact_guard"]["result_disposition"])
+        self.assertFalse((self.plan_dir / "wait-returned.txt").exists())
+        self.assertFalse((self.plan_dir / "delivered.txt").exists())
+        view = mailbox.read_mailbox(self.plan_dir, state_dir=self.state_dir)
+        self.assertEqual(reply, view.closure_for(question))
+        self.assertIsNone(view.receipt_for_closure(reply.id))
+        self.assertIsNone(view.active_wait_for(question))
+        self.assertEqual(
+            turn["plan_artifact_guard"],
+            json.loads(Path(turn["result_path"]).read_text())["plan_artifact_guard"],
+        )
+
+    def test_worker_wait_can_receive_reply_after_selected_handoff_edit(self) -> None:
+        self._write_plan()
+        process, question = self._start_worker_wait()
+        selected = self.plan_dir / "session-1.md"
+        selected.write_text(selected.read_text(encoding="utf-8") + "\nHandoff note.\n")
+        reply = mailbox_appenders.append_reply(
+            self.plan_dir, question, "Proceed.", state_dir=self.state_dir
+        )
+
+        stdout, stderr = process.communicate(timeout=LOOP_RUN_TIMEOUT_SECONDS)
+
+        self.assertEqual(0, process.returncode, stderr or stdout)
+        self.assertEqual("all-complete", json.loads(stdout)["reason"])
+        view = mailbox.read_mailbox(self.plan_dir, state_dir=self.state_dir)
+        self.assertIsNotNone(view.receipt_for_closure(reply.id))
+        self.assertTrue((self.plan_dir / "delivered.txt").exists())
 
     def test_live_continue_resolution_runs_one_same_session_continuation(
         self,

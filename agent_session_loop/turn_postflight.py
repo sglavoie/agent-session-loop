@@ -97,6 +97,7 @@ from . import (
     handoff_correction,
     handoff_guards,
     harnesses,
+    mailbox_plan_guard,
     plans_models,
     plans_payloads,
     plans_session_scope,
@@ -449,24 +450,24 @@ def enforce_post_turn_guards(
     )
     if (
         terminating_disposition is not None
-        and handoff_guards._enforce_plan_artifact_guard(
-            event_path=ctx.event_path,
-            payload=ctx.payload,
-            persistence=ctx.persistence,
-            before=before,
-            after=after,
-            digests_before=plan_artifacts_before,
-            runner_written=plan_artifacts_written_by_runner,
-            session_id=session_id,
-            session_label=session_label,
-            session_details=session_details,
-            turn_payload=turn_payload,
-            paths=paths,
-            plan_cache=ctx.plan_cache,
-            result_disposition=terminating_disposition,
-            append_handoff_note=handoff_correction._append_handoff_note,
-            reinspect=session_verification._reinspect_after_revert,
-        )
+        or mailbox_plan_guard.REFUSAL_FIELD in turn_payload
+    ) and handoff_guards._enforce_plan_artifact_guard(
+        event_path=ctx.event_path,
+        payload=ctx.payload,
+        persistence=ctx.persistence,
+        before=before,
+        after=after,
+        digests_before=plan_artifacts_before,
+        runner_written=plan_artifacts_written_by_runner,
+        session_id=session_id,
+        session_label=session_label,
+        session_details=session_details,
+        turn_payload=turn_payload,
+        paths=paths,
+        plan_cache=ctx.plan_cache,
+        result_disposition=terminating_disposition,
+        append_handoff_note=handoff_correction._append_handoff_note,
+        reinspect=session_verification._reinspect_after_revert,
     ):
         return _stopped()
     return PostTurnGuards(

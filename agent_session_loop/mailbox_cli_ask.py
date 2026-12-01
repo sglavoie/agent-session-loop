@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import functools
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 from . import (
@@ -19,6 +21,7 @@ from . import (
     mailbox_cursors,
     mailbox_leases,
     mailbox_models,
+    mailbox_plan_guard,
     mailbox_snapshot,
     mailbox_vocabulary,
     mailbox_waits,
@@ -57,6 +60,7 @@ def wait_for_closure(
     timeout: float,
     initial_view: mailbox_snapshot.MailboxView | None = None,
     wait_id: str | None = None,
+    before_release: Callable[[], None] | None = None,
 ) -> tuple[mailbox_models.MailboxMessage | None, bool]:
     deadline = time.monotonic() + timeout
     mailbox_path = mailbox_cursors.mailbox_path_for_plan(plan_dir, state_dir)
@@ -95,6 +99,7 @@ def wait_for_closure(
                                 question_id,
                                 wait_id,
                                 state_dir=state_dir,
+                                before_release=before_release,
                             )
                         except mailbox_models.MailboxError as error:
                             if (
@@ -107,23 +112,30 @@ def wait_for_closure(
                             )
                             if completed_view.receipt_for_closure(closure.id) is None:
                                 raise
+                            if before_release is not None:
+                                before_release()
                         else:
                             if completion is not None:
                                 closure = completion.closure
-                    elif view.receipt_for_closure(closure.id) is None:
-                        try:
-                            mailbox_appenders.append_receipt(
-                                plan_dir,
-                                question_id,
-                                closure.id,
-                                state_dir=state_dir,
-                            )
-                        except mailbox_models.MailboxError as error:
-                            if (
-                                error.reason
-                                != mailbox_constants.REJECT_CLOSURE_ALREADY_CONSUMED
-                            ):
-                                raise
+                            elif before_release is not None:
+                                before_release()
+                    else:
+                        if before_release is not None:
+                            before_release()
+                        if view.receipt_for_closure(closure.id) is None:
+                            try:
+                                mailbox_appenders.append_receipt(
+                                    plan_dir,
+                                    question_id,
+                                    closure.id,
+                                    state_dir=state_dir,
+                                )
+                            except mailbox_models.MailboxError as error:
+                                if (
+                                    error.reason
+                                    != mailbox_constants.REJECT_CLOSURE_ALREADY_CONSUMED
+                                ):
+                                    raise
                     return closure, False
 
         now = time.monotonic()
@@ -149,9 +161,12 @@ def wait_for_closure(
                     wait_id,
                     reason=mailbox_vocabulary.WAIT_END_REASON_TIMEOUT,
                     state_dir=state_dir,
+                    before_release=before_release,
                 )
                 if completion.closure is not None:
                     return completion.closure, False
+            elif before_release is not None:
+                before_release()
             return None, True
         time.sleep(
             min(mailbox_cli_constants.ASK_WAIT_POLL_INTERVAL_SECONDS, deadline - now)
@@ -283,6 +298,22 @@ def ask_from_args(args: argparse.Namespace) -> int:
     if context is None:
         return 1
 
+    before_release: Callable[[], None] | None = None
+    if args.wait and (owner := mailbox_cli_status.active_turn_ownership(context)):
+        turn = context.status.get("active_turn")
+        baseline = (
+            turn.get(mailbox_plan_guard.BASELINE_FIELD)
+            if isinstance(turn, dict)
+            else None
+        )
+        if isinstance(baseline, str):
+            before_release = functools.partial(
+                mailbox_plan_guard.check_worker_release,
+                context.snapshot.plan_dir,
+                owner[1],
+                Path(baseline),
+            )
+
     initial_view: mailbox_snapshot.MailboxView | None = None
     wait_start: mailbox_models.MailboxMessage | None = None
     created = text is not None
@@ -351,26 +382,29 @@ def ask_from_args(args: argparse.Namespace) -> int:
                     if initial_view is not None
                     else None
                 )
-                if (
-                    args.wait
-                    and closure is not None
-                    and initial_view is not None
-                    and initial_view.receipt_for_closure(closure.id) is None
-                ):
-                    if wait_start is not None:
-                        mailbox_waits.consume_wait_closure(
+                if args.wait and closure is not None:
+                    assert initial_view is not None
+                    unconsumed = initial_view.receipt_for_closure(closure.id) is None
+                    if wait_start is not None and unconsumed:
+                        completion = mailbox_waits.consume_wait_closure(
                             context.snapshot.plan_dir,
                             question.id,
                             wait_start.id,
                             state_dir=args.state_dir,
+                            before_release=before_release,
                         )
+                        if completion is None and before_release is not None:
+                            before_release()
                     else:
-                        mailbox_appenders.append_receipt(
-                            context.snapshot.plan_dir,
-                            question.id,
-                            closure.id,
-                            state_dir=args.state_dir,
-                        )
+                        if before_release is not None:
+                            before_release()
+                        if unconsumed:
+                            mailbox_appenders.append_receipt(
+                                context.snapshot.plan_dir,
+                                question.id,
+                                closure.id,
+                                state_dir=args.state_dir,
+                            )
                 timed_out = False
                 if args.wait and closure is None:
                     closure, timed_out = wait_for_closure(
@@ -380,15 +414,26 @@ def ask_from_args(args: argparse.Namespace) -> int:
                         timeout=wait_timeout,
                         initial_view=initial_view,
                         wait_id=None if wait_start is None else wait_start.id,
+                        before_release=before_release,
                     )
-            except BaseException:
-                if wait_start is not None:
-                    _end_abandoned_wait(
-                        context.snapshot.plan_dir,
-                        question.id,
-                        wait_start.id,
-                        state_dir=args.state_dir,
-                    )
+            except BaseException as error:
+                try:
+                    if isinstance(error, mailbox_plan_guard.WorkerReleaseRefused):
+                        lock = context.status["lock"]
+                        mailbox_plan_guard.await_worker_stop(
+                            context.snapshot.plan_dir,
+                            args.state_dir,
+                            error.artifact_dir,
+                            (lock["pid"], lock["created_at"]),
+                        )
+                finally:
+                    if wait_start is not None:
+                        _end_abandoned_wait(
+                            context.snapshot.plan_dir,
+                            question.id,
+                            wait_start.id,
+                            state_dir=args.state_dir,
+                        )
                 raise
     except mailbox_models.MailboxError as error:
         mailbox_cli_output.print_mailbox_error(

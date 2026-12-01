@@ -22,7 +22,10 @@ from .contract_models import (
 from .literals import as_literal
 from .plans_errors import ContractError, PlanError
 from .plans_session_ids import SessionId
-from .verification_command_semantics import durable_suite_command
+from .verification_command_semantics import (
+    durable_suite_command,
+    python_inline_command_error,
+)
 from .workspaces import RepositoryRegistry, WorkspaceError, validate_repository_alias
 
 
@@ -240,6 +243,10 @@ def _parse_command_check(
         )
 
     name = _check_name(payload.get("name"), index=index, session_id=session_id)
+    if error := python_inline_command_error(argv):
+        raise PlanError(
+            f"session {session_id.value} contract check #{index + 1} {name!r}: {error}"
+        )
     baseline = _baseline_expectation(payload, index=index, session_id=session_id)
     on_failure_of = _on_failure_of(payload, index=index, session_id=session_id)
     review_replay = _review_replay(

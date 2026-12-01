@@ -8,7 +8,6 @@ verification.
 from __future__ import annotations
 
 import os
-import re
 import shlex
 import shutil
 import subprocess
@@ -18,6 +17,7 @@ from pathlib import Path
 from typing import Literal
 
 from .contracts import CommandCheck
+from .verification_command_semantics import PYTHON_BASENAME_PATTERN
 from .verification_models import _resolve_under_root
 
 CommandDiagnosticReason = Literal[
@@ -28,7 +28,6 @@ CommandScopeDiagnosticReason = Literal[
     "operator-health-unscoped",
 ]
 
-_PYTHON_BASENAME_PATTERN = re.compile(r"python(\d+(\.\d+)?)?\Z")
 _MODULE_PROBE_TIMEOUT_SECONDS = 15.0
 _OPERATOR_HEALTH_SCOPED_SUBCOMMANDS = frozenset(("check-ts", "lint", "test"))
 _OPERATOR_HEALTH_NON_SELECTOR_FLAGS = frozenset(("--failed-only", "--resume", "--help"))
@@ -84,7 +83,7 @@ def _is_module_invocation(argv: tuple[str, ...]) -> bool:
     if len(argv) < 3 or argv[1] != "-m":
         return False
     basename = Path(argv[0]).name
-    return _PYTHON_BASENAME_PATTERN.fullmatch(basename) is not None
+    return PYTHON_BASENAME_PATTERN.fullmatch(basename) is not None
 
 
 def _is_bare_python_invocation(argv: tuple[str, ...]) -> bool:
@@ -103,7 +102,7 @@ def _is_bare_python_invocation(argv: tuple[str, ...]) -> bool:
     if not argv:
         return False
     basename = Path(argv[0]).name
-    if _PYTHON_BASENAME_PATTERN.fullmatch(basename) is None:
+    if PYTHON_BASENAME_PATTERN.fullmatch(basename) is None:
         return False
     # Only the unversioned ``python`` command is flagged; ``python3`` and
     # ``python3.11`` carry an explicit version and are treated as available.

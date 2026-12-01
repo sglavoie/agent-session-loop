@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import fcntl
 import os
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -150,6 +151,7 @@ def finish_wait(
     state_dir: str | Path | None = None,
     created_at: str | None = None,
     consume_closure: bool = True,
+    before_release: Callable[[], None] | None = None,
 ) -> WaitCompletion:
     """Atomically end a wait, giving any committed closure priority.
 
@@ -160,6 +162,9 @@ def finish_wait(
 
     ``consume_closure=False`` ends a departing wait without receipting an
     answer. An existing closure remains in the mailbox, unconsumed.
+
+    ``before_release`` runs under the mailbox lock before any receipt or
+    wait-end is written. A refusal leaves both writes to the caller's cleanup.
     """
     if reason not in (WAIT_END_REASON_TIMEOUT, WAIT_END_REASON_ERROR):
         raise MailboxError(REJECT_INVALID_WAIT_END_REASON, str(reason))
@@ -200,6 +205,8 @@ def finish_wait(
                 REJECT_QUESTION_NOT_WAITING, question_id, path=mailbox_path
             )
         closure = view.closure_for(question_id)
+        if before_release is not None:
+            before_release()
         if not consume_closure:
             if closure is not None:
                 reason = WAIT_END_REASON_ERROR
@@ -317,6 +324,7 @@ def consume_wait_closure(
     wait_id: str,
     *,
     state_dir: str | Path | None = None,
+    before_release: Callable[[], None] | None = None,
 ) -> WaitCompletion | None:
     """Consume a closure if present without ending an otherwise active wait."""
     view = read_mailbox(plan_dir, state_dir=state_dir)
@@ -328,4 +336,5 @@ def consume_wait_closure(
         wait_id,
         reason=WAIT_END_REASON_ERROR,
         state_dir=state_dir,
+        before_release=before_release,
     )

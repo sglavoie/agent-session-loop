@@ -10,6 +10,7 @@ from . import (
     durability,
     events,
     harnesses,
+    mailbox_plan_guard,
     plans_content_hash,
     plans_models,
     plans_payloads,
@@ -128,11 +129,14 @@ def _enforce_plan_artifact_guard(
             baseline[relative_name] = digests_after[relative_name]
         else:
             baseline.pop(relative_name, None)
-    changed_artifacts = sorted(
-        name
-        for name in set(baseline) | set(digests_after)
-        if baseline.get(name) != digests_after.get(name)
+    changed_artifacts = plans_content_hash.changed_session_artifacts(
+        baseline, digests_after
     )
+    wait_refusal = turn_payload.get(mailbox_plan_guard.REFUSAL_FIELD)
+    if wait_refusal is not None:
+        changed_artifacts = sorted(
+            set(changed_artifacts) | set(wait_refusal.get("changed_artifacts", ()))
+        )
     disposition = (
         {} if result_disposition is None else {"result_disposition": result_disposition}
     )
@@ -141,7 +145,7 @@ def _enforce_plan_artifact_guard(
         "selected_contract_sha256_before": baseline.get(selected_name),
         "selected_contract_sha256_after": digests_after.get(selected_name),
     }
-    if not changed_artifacts:
+    if not changed_artifacts and wait_refusal is None:
         with persistence.lock:
             turn_payload["plan_artifact_guard"] = {
                 "passed": True,
@@ -163,6 +167,8 @@ def _enforce_plan_artifact_guard(
         **contract_evidence,
         **disposition,
     }
+    if wait_refusal is not None:
+        evidence["mailbox_release_refusal"] = wait_refusal
     if adjudicate_only:
         # The turn is already ending, and whatever ended it first already
         # withdrew the session if it needed withdrawing. Reverting again would
@@ -241,7 +247,10 @@ def _enforce_plan_artifact_guard(
         payload,
         reason=reason,
         message=(
-            f"Protected session content changed during {session_label}'s turn: "
+            mailbox_plan_guard.refusal_detail(wait_refusal)
+            + ". Run preflight before resuming."
+            if wait_refusal is not None
+            else f"Protected session content changed during {session_label}'s turn: "
             + ", ".join(changed_artifacts)
         ),
         details={

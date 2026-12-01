@@ -33,8 +33,11 @@ notifications remain optional.
 
 The plan artifact guard records the selected session's completion contract
 digest before launch and after worker exit. A changed contract pauses the run
-before verification. A worker-declared `verify-failed` pause requires
-inspection. Codex's missing code-mode host is recorded as harness degradation.
+before verification. Before a worker's mailbox wait releases, ASL also compares
+the protected session files and selected contract with their launch digests.
+Drift stops the worker and pauses the run for preflight. An answer already
+accepted by the mailbox stays unconsumed. A worker-declared `verify-failed`
+pause requires inspection. Codex's missing code-mode host is recorded as harness degradation.
 The audit evidence index includes each readable turn result.
 
 Review cycles retain the verdict's declared repair groups even when a cap
@@ -42,6 +45,9 @@ prevents planning. A later all-clear review can settle historical findings
 deferrals from those cycles. Repair materialization refuses shell checks that
 pipe `tee` into quiet `grep` under `pipefail`, since a successful test can
 appear to fail when `grep` closes the pipe early.
+Contract validation rejects a missing Python `-c` program or a duplicate `-c`
+in its place. The same check runs on proposed repair checks and during
+preflight of existing sessions, including plans with a current readiness hash.
 
 An all-clear review can stay complete while failed broad replay gates pause
 the run. The event log retains the outstanding checks and the reviewed input

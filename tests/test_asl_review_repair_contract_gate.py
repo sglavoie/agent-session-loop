@@ -22,6 +22,24 @@ ASL_TEST_LANE = "integration"
 class ReviewRepairContractGateTests(ContractGateFixtures, unittest.TestCase):
     """Gate repair children on their verification contracts."""
 
+    def test_duplicate_python_inline_flag_is_refused_before_authoring(self) -> None:
+        self._write_plan_with_check(
+            {
+                "type": "command",
+                "name": "assignment-filing",
+                "argv": ["python3", "-B", "-c", "-c", "filingChecksAssignmentChanges"],
+            }
+        )
+        before = self._plan_bytes()
+
+        result = self._materialize()
+
+        self.assertEqual(review_repair.REVIEW_REPAIR_REASON_MALFORMED, result.reason)
+        self.assertIn("assignment-filing", result.error or "")
+        self.assertIn("Python -c must be followed", result.error or "")
+        self.assertEqual((), result.children)
+        self.assertEqual(before, self._plan_bytes())
+
     def test_pipefail_quiet_grep_is_refused_before_authoring(self) -> None:
         self._write_plan_with_check(
             {

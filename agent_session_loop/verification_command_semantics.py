@@ -1,4 +1,4 @@
-"""Conservative recognition of durable suites and pre-commit cleanliness gates."""
+"""Conservative static checks of verification command arguments."""
 
 from __future__ import annotations
 
@@ -6,6 +6,32 @@ import re
 import shlex
 from collections.abc import Sequence
 from pathlib import PurePath
+
+PYTHON_BASENAME_PATTERN = re.compile(r"python(\d+(\.\d+)?)?\Z")
+
+
+def python_inline_command_error(argv: Sequence[str]) -> str | None:
+    """Find a missing or accidentally duplicated Python ``-c`` operand."""
+    if not argv or not PYTHON_BASENAME_PATTERN.fullmatch(PurePath(argv[0]).name):
+        return None
+    args = iter(argv[1:])
+    for arg in args:
+        if arg in {"-W", "-X", "--check-hash-based-pycs"}:
+            next(args, None)
+        elif arg.startswith(("-W", "-X")) or re.fullmatch(r"-[bBdEiIOPqRsSuvx]+", arg):
+            continue
+        elif re.fullmatch(r"-[bBdEiIOPqRsSuvx]*c", arg):
+            source = next(args, None)
+            if source is None or source == "-c":
+                return (
+                    "Python -c must be followed by one argument containing the program"
+                )
+            return None
+        else:
+            # A script, module, '--', attached program or unknown option ends
+            # the scan. Arguments to the program can themselves include -c.
+            return None
+    return None
 
 
 def durable_suite_command(argv: Sequence[str]) -> bool:

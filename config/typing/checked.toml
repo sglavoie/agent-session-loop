@@ -32,6 +32,7 @@ module = [
     "agent_session_loop.intervention_actions",
     "agent_session_loop.intervention_controls",
     "agent_session_loop.intervention_questions",
+    "agent_session_loop.mailbox_plan_guard",
     "agent_session_loop.overseer_checkpoint_groups_adapter_operations",
     "agent_session_loop.overseer_checkpoint_groups_adapter_prepare",
     "agent_session_loop.overseer_checkpoint_groups_part_1",
