@@ -23,6 +23,7 @@ from . import (
     review_continuation,
     session_overview,
     state,
+    turn_outcome_projection,
 )
 
 
@@ -141,6 +142,7 @@ def collect_metrics(
         event_records = metrics_models._read_event_records(
             plan_state_dir / events.EVENTS_FILE_NAME
         )
+        rejections = turn_outcome_projection.rejection_reasons(event_records)
 
         plan_timing = metrics_models._PlanTimingEvidence(
             plan_key=dir_key, plan_dir=plan_dir
@@ -167,6 +169,10 @@ def collect_metrics(
         timing_unattributable_results += plan_timing_report.unattributable_turn_results
 
         for payload in turn_payloads:
+            successful = (
+                turn_outcome_projection.status_result(payload, rejections)
+                == metrics_models._COMPLETE_STATUS
+            )
             session_id = payload.get("session_id")
             started_at = payload.get("started_at")
             if (
@@ -174,16 +180,12 @@ def collect_metrics(
                 and isinstance(session_id, str)
                 and isinstance(started_at, str)
             ):
-                turn = (
-                    started_at,
-                    payload.get("status_result") == metrics_models._COMPLETE_STATUS,
-                )
+                turn = (started_at, successful)
                 key = (dir_key, session_id)
                 earliest = first_turns.get(key)
                 if earliest is None or turn < earliest:
                     first_turns[key] = turn
 
-        for payload in turn_payloads:
             finished_at = metrics_models._parse_timestamp(payload.get("finished_at"))
             if finished_at is None or finished_at < cutoff:
                 continue
@@ -193,7 +195,6 @@ def collect_metrics(
                 execution_timing_models._finite_seconds(payload.get("duration_seconds"))
                 or 0.0
             )
-            successful = payload.get("status_result") == metrics_models._COMPLETE_STATUS
             if successful:
                 turns_successful += 1
                 successful_runtime += duration
@@ -202,8 +203,6 @@ def collect_metrics(
             if payload.get("interrupted") is True:
                 interrupted_turns += 1
 
-            session_id = payload.get("session_id")
-            started_at = payload.get("started_at")
             if (
                 payload.get("session_kind") == metrics_models._IMPLEMENTATION_KIND
                 and isinstance(session_id, str)

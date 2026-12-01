@@ -389,6 +389,24 @@ class Event:
         }
 
 
+def read_event_records(event_path: str | Path) -> list[dict[str, Any]]:
+    """Read well-formed event objects in journal order."""
+    try:
+        data = Path(event_path).read_bytes()
+    except OSError:
+        return []
+    records: list[dict[str, Any]] = []
+    # Decode one line at a time so a torn or non-UTF-8 line cannot hide others.
+    for line in data.splitlines():
+        try:
+            record = json.loads(line.decode("utf-8"))
+        except ValueError, RecursionError:
+            continue
+        if isinstance(record, dict):
+            records.append(record)
+    return records
+
+
 def append_event(path: str | Path, event: Event) -> None:
     """Append one event record and issue a platform device-level fullsync.
 

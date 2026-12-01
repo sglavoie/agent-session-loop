@@ -13,6 +13,7 @@ from agent_session_loop import (
     events,
     metrics,
     metrics_models,
+    session_overview,
 )
 from tests.asl_metrics_support import (
     MetricsCollectionBase,
@@ -90,14 +91,26 @@ class MetricsCollectionTests(MetricsCollectionBase):
 
     def test_a_failure_before_the_window_still_spoils_first_pass(self) -> None:
         state_dir = _make_state_dir(self.state_root, self.tmp_path / "plan-d")
-        _write_turn_result(
+        rejected_path = _write_turn_result(
             state_dir,
             run_id="run-1",
             turn_index=1,
             session_id="1",
             started_at=_iso(self.now, hours_ago=24 * 10),
             finished_at=_iso(self.now, hours_ago=24 * 10 - 0.1),
-            status_result="verify-failed",
+        )
+        # Legacy events used a numeric `session` alias. The retry below shares
+        # the session and turn index with this rejected attempt.
+        _append_event(
+            state_dir,
+            created_at=_iso(self.now, hours_ago=24 * 10 - 0.1),
+            name=events.TURN_REJECTED_EVENT,
+            payload={
+                "run_id": "run-1",
+                "turn_index": 1,
+                "session": 1,
+                "reason": "verify-failed",
+            },
         )
         _write_turn_result(
             state_dir,
@@ -107,11 +120,37 @@ class MetricsCollectionTests(MetricsCollectionBase):
             started_at=_iso(self.now, hours_ago=24 * 2),
             finished_at=_iso(self.now, hours_ago=24 * 2 - 0.1),
         )
+        for session_id, turn_index in (("2", 1), ("1", 2)):
+            _append_event(
+                state_dir,
+                created_at=_iso(self.now, hours_ago=24 * 2 - 0.1),
+                name=events.TURN_REJECTED_EVENT,
+                payload={
+                    "run_id": "run-2",
+                    "session_id": session_id,
+                    "turn_index": turn_index,
+                    "reason": "unexpected-status-change",
+                },
+            )
         report = self._collect(since_days=7)
         self.assertEqual(1, report.first_pass["sessions_attempted"])
         self.assertEqual(1, report.first_pass["sessions_completed"])
         self.assertEqual(0, report.first_pass["sessions_completed_first_pass"])
         self.assertEqual(0.0, report.first_pass["first_pass_rate"])
+        self.assertEqual(1, report.turns["successful"])
+        report = self._collect(since_days=14)
+        self.assertEqual(1, report.turns["successful"])
+        self.assertEqual(1, report.turns["unsuccessful"])
+        self.assertEqual(60.0, report.turns["unsuccessful_runtime_seconds"])
+        rows, skipped = session_overview.scan_recent_rows(self.state_root)
+        self.assertEqual((), skipped)
+        self.assertEqual(
+            {"run-1": "verify-failed", "run-2": "complete"},
+            {row.run_id: row.status for row in rows},
+        )
+        self.assertEqual(
+            "complete", json.loads(rejected_path.read_text())["status_result"]
+        )
 
     def test_non_finite_or_boolean_durations_add_no_runtime(self) -> None:
         state_dir = _make_state_dir(self.state_root, self.tmp_path / "plan-e")

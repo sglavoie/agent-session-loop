@@ -18,10 +18,8 @@ def _mark_rejected_turns(
 ) -> None:
     """Mark turns a post-execution guard refused after they had already run.
 
-    A refusal is recorded in the event stream, not on the turn result the
-    harness left behind, so the turn keeps claiming the clean exit it made
-    before the guard reverted it. Correlating by turn index is what stops a
-    refused turn from being projected as healthy.
+    Rejection events identify refused turns even when older results retain the
+    provisional completion the worker claimed before a guard reverted it.
     """
     rejected: set[int] = set()
     for record in event_records:

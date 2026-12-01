@@ -75,6 +75,7 @@ module = [
     "agent_session_loop.review_verification",
     "agent_session_loop.review_verification_history",
     "agent_session_loop.run_outcome_summary",
+    "agent_session_loop.turn_outcome_projection",
     "agent_session_loop.verification_command_semantics",
     "agent_session_loop.verification_repair",
     "agent_session_loop.verification_terminal",

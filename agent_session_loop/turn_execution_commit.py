@@ -324,7 +324,7 @@ def record_turn_rejected(
     event_path: Path,
     payload: dict[str, Any],
     persistence: turn_execution_protocols.TurnPersistence,
-    turn_payload: Mapping[str, Any],
+    turn_payload: dict[str, Any],
     session_id: str,
     guard: str,
     reason: str,
@@ -338,10 +338,10 @@ def record_turn_rejected(
     ``reopened`` and the ``from_status`` on ``session_reopened``, so a session
     that was already pending gets its failure note but no reopening (ASI-30).
 
-    Without this the only trace of a refusal is a pause reason plus a plan that
-    silently disagrees with the last turn record. ``session_reopened`` is
-    appended beside it when the guard also returned the session to pending, so
-    the reverse transition the plan made is replayable from the event stream.
+    The first refusal supersedes a provisional completion in the result. The
+    original execution status remains available for diagnostics.
+    ``session_reopened`` is appended beside the rejection when the guard also
+    returned the session to pending, so the transition is replayable.
 
     That event carries the plan digest and status counts the revert produced, so
     a consumer replaying the stream lands on the same projection the run
@@ -364,7 +364,20 @@ def record_turn_rejected(
     }
     if detail:
         rejection["detail"] = dict(detail)
-    persistence.append_event(event_path, events.TURN_REJECTED_EVENT, rejection)
+    with persistence.lock:
+        if (
+            turn_payload.get("status_result") == "complete"
+            and turn_payload.get("committed") is not True
+        ):
+            turn_payload["execution_status_result"] = turn_payload["status_result"]
+            turn_payload["status_result"] = reason
+            result_path = turn_payload.get("result_path")
+            if isinstance(result_path, str) and result_path:
+                durability.write_json_file(
+                    Path(result_path), turn_payload, durable=True
+                )
+            persistence.write_state(payload)
+        persistence.append_event(event_path, events.TURN_REJECTED_EVENT, rejection)
     if not reopened:
         return
     final_snapshot = payload.get("final_snapshot")

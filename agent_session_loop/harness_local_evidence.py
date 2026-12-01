@@ -18,7 +18,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from . import events, state, state_plan_refs
+from . import events, state, state_plan_refs, turn_outcome_projection
 
 #: How far back a run still counts as evidence about the current version.
 WINDOW_DAYS = 30
@@ -84,13 +84,16 @@ def completed_turns(
         )
         if not _run_used_version(run, harness, version):
             continue
+        rejections = turn_outcome_projection.rejection_reasons(
+            events.read_event_records(plan_state_dir / events.EVENTS_FILE_NAME)
+        )
         completed = sum(
             1
             for turn in run.get("turns") or []
             if isinstance(turn, dict)
             and turn.get("harness") == harness
             and turn.get("returncode") == 0
-            and turn.get("status_result") == "complete"
+            and turn_outcome_projection.status_result(turn, rejections) == "complete"
         )
         if completed:
             turns += completed

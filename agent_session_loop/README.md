@@ -57,7 +57,11 @@ requests a fresh review when they change.
 Turn results measure `total_duration_seconds` through acceptance or paused
 settlement, including verification and retained-work commits. The original
 harness-exit total remains in `execution_total_duration_seconds`. Rejected
-turns remain unaccepted and emit no `turn_finished` event.
+turns remain unaccepted and emit no `turn_finished` event. When a guard rejects
+a provisional completion, `status_result` records the guard's reason and
+`execution_status_result` preserves the original status. Recent sessions,
+success metrics and local harness evidence reconcile older results with
+rejections for the same run, session and turn index.
 
 `asl baseline --per-check-timeout SECONDS` replaces the default 120-second
 baseline cap, while each command remains bounded by its contract timeout.

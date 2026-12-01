@@ -11,6 +11,7 @@ from typing import Any
 
 from . import (
     cli_trace,
+    events,
     execution_timing,
     session_overview,
 )
@@ -239,24 +240,7 @@ def _parse_timestamp(value: Any) -> datetime | None:
 
 
 def _read_event_records(events_path: Path) -> list[dict[str, Any]]:
-    try:
-        # Bytes, decoded line by line below: a stray non-UTF-8 byte then
-        # spoils only its own line, the way a torn line does, not the file.
-        data = events_path.read_bytes()
-    except OSError:
-        return []
-    records: list[dict[str, Any]] = []
-    for line in data.splitlines():
-        line = line.strip()
-        if not line:
-            continue
-        try:
-            record = json.loads(line.decode("utf-8"))
-        except ValueError:
-            continue
-        if isinstance(record, dict):
-            records.append(record)
-    return records
+    return events.read_event_records(events_path)
 
 
 def _read_result_payload(result_path: Path) -> dict[str, Any] | None:

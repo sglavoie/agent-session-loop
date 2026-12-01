@@ -632,12 +632,15 @@ class QuietTailTests(unittest.TestCase):
 
 
 class LocalHarnessEvidenceTests(TempDirCase):
-    def _run(self, name: str, *, version: str, turns: int) -> None:
+    def _run(
+        self, name: str, *, version: str, turns: int, reject_first: bool = False
+    ) -> None:
         plan = self.tmp / "plans" / name
         write_plan(plan, ("pending",))
-        _register(
+        entry = _register(
             self.state_dir,
             plan,
+            run_id=name,
             readiness_gate={
                 "findings": [
                     {
@@ -647,14 +650,34 @@ class LocalHarnessEvidenceTests(TempDirCase):
                 ]
             },
             turns=[
-                {"harness": "codex", "returncode": 0, "status_result": "complete"}
-                for _ in range(turns)
+                {
+                    "run_id": name,
+                    "session_id": str(index),
+                    "turn_index": index,
+                    "harness": "codex",
+                    "returncode": 0,
+                    "status_result": "complete",
+                }
+                for index in range(1, turns + 1)
             ]
             + [{"harness": "codex", "returncode": 1, "status_result": "blocked"}],
         )
+        if reject_first:
+            events.append_event(
+                entry / events.EVENTS_FILE_NAME,
+                events.Event(
+                    events.TURN_REJECTED_EVENT,
+                    {
+                        "run_id": name,
+                        "session_id": "1",
+                        "turn_index": 1,
+                        "reason": "verify-failed",
+                    },
+                ),
+            )
 
     def test_completed_turns_on_the_exact_version_are_counted(self) -> None:
-        self._run("one", version="0.9.0", turns=3)
+        self._run("one", version="0.9.0", turns=4, reject_first=True)
         self._run("two", version="0.9.0", turns=2)
         self._run("other-version", version="0.8.0", turns=7)
         evidence = harness_local_evidence.completed_turns(
@@ -666,7 +689,7 @@ class LocalHarnessEvidenceTests(TempDirCase):
                 "runs": 2,
                 "window_days": 30,
                 "proven": False,
-                "harness_turns": 15,
+                "harness_turns": 16,
                 "in_use": True,
             },
             evidence,

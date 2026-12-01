@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 from agent_session_loop import (
     control_queue,
     plans_content_hash,
@@ -49,6 +52,11 @@ class RunReviewVerdictRetryTests(MutatingFakeClaudeMixin):
         self.assertIn("bogus", retries[0]["error"])
         # The retry costs a turn, not a human relaunch.
         self.assertEqual(2, len(payload["turns"]))
+        refused, accepted = payload["turns"]
+        self.assertEqual("invalid-review-verdict", refused["status_result"])
+        self.assertEqual("complete", refused["execution_status_result"])
+        self.assertEqual(refused, json.loads(Path(refused["result_path"]).read_text()))
+        self.assertEqual("complete", accepted["status_result"])
         review_text = review_session.path.read_text(encoding="utf-8")
         self.assertIn("- **Status**: complete", review_text)
         self.assertIn("review verdict validation failed", review_text)

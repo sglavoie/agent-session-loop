@@ -1,5 +1,8 @@
 """Focused portion of agent_session_loop/session_overview.py."""
 
+from dataclasses import replace
+
+from . import events, turn_outcome_projection
 from .session_overview_types import *
 
 
@@ -210,8 +213,8 @@ def scan_recent_rows(
     default ASL state root when ``None``), discovers each
     ``runs/<run_id>/turn-*/result.json`` artifact, and builds one
     :class:`RecentRow` per turn. Includes successful, failed, timed-out, and
-    paused turns; status is read straight from the artifact's
-    ``status_result`` field. Each row's primary timestamp is the artifact's
+    paused turns. A matching guard rejection supersedes a historical
+    provisional ``complete`` status. Each row's primary timestamp is the artifact's
     ``finished_at`` value, falling back to ``started_at`` when the turn
     never finished. Plan paths are recovered from ``after.plan_dir``,
     ``before.plan_dir``, the per-plan ``state.json``, and finally the
@@ -260,6 +263,20 @@ def scan_recent_rows(
     rows = sorted(rows_by_result_path.values(), key=recent_sort_key)
     if limit is not None:
         rows = rows[:limit]
+    # Resolve only visible rows. Status does not affect which turns make the cut.
+    rejections: dict[Path, dict[turn_outcome_projection.TurnIdentity, str]] = {}
+    for index, row in enumerate(rows):
+        if row.status != "complete" or row.turn_index is None:
+            continue
+        if row.state_dir not in rejections:
+            rejections[row.state_dir] = turn_outcome_projection.rejection_reasons(
+                events.read_event_records(row.state_dir / events.EVENTS_FILE_NAME)
+            )
+        reason = rejections[row.state_dir].get(
+            (row.run_id, row.session_id, row.turn_index)
+        )
+        if reason is not None:
+            rows[index] = replace(row, status=reason)
     return tuple(rows), tuple(skipped)
 
 

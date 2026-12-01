@@ -7,6 +7,7 @@ from __future__ import annotations
 from . import review_verification_history
 from . import verification_repair as _repair
 from . import verification_schedule as _schedule
+from .events import read_event_records as read_event_records
 
 globals().update(
     {
@@ -19,34 +20,6 @@ globals().update(
     {name: value for name, value in vars(_repair).items() if not name.startswith("__")}
 )
 del _repair, _schedule
-
-
-def read_event_records(event_path: str | Path) -> list[dict[str, Any]]:
-    """Every well-formed JSON object in an append-only event log, oldest first.
-
-    Malformed lines are skipped the way every other reader of this log skips
-    them: a log a previous build wrote, or one truncated by a crash, still has to
-    yield the records it does hold.
-    """
-
-    try:
-        # Bytes, decoded line by line below: a stray non-UTF-8 byte then
-        # spoils only its own line, the way a torn line does, not the file.
-        data = Path(event_path).read_bytes()
-    except OSError:
-        return []
-    records: list[dict[str, Any]] = []
-    for line in data.splitlines():
-        line = line.strip()
-        if not line:
-            continue
-        try:
-            record = json.loads(line.decode("utf-8"))
-        except ValueError, RecursionError:
-            continue
-        if isinstance(record, dict):
-            records.append(record)
-    return records
 
 
 def read_verification_finished_events(
