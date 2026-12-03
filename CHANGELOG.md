@@ -14,6 +14,18 @@ A polish and hardening round after the public release.
 
 ### Added
 
+- `asl retro` mines earlier runs for failures that keep coming back:
+  verification commands that fail often, run long, time out or exhaust their
+  repair budget, and pause or rejection reasons that recur in one repository.
+  Each pattern has a stable id, its evidence and the plan change that avoids
+  it. `asl retro check PLAN` reports the patterns that apply to a plan's
+  pending sessions, plus any check whose timeout is below what the same
+  command needed before; `asl prepare` runs that check and prints a
+  `Run history:` line (a `retro` object under `--json`). `asl retro
+  accept|dismiss|forget` records the operator's verdict. `plan-iterate`,
+  `plan-preflight-iterate` and the `asl` supervisor skill consult it, and
+  `asl supervisor-guide` lists it as `run-history`.
+
 - Running `asl` with no command shows a home screen (`asl home`): what is
   running, what needs you and what finished in the last three days, each plan
   named by its title. `asl --help` opens with the handful of everyday commands

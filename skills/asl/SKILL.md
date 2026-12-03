@@ -33,6 +33,7 @@ The supervise loop needs nothing else; load a reference only when its case arise
 | `references/supervisor-audit.md` | The result carries an `assurance` block with findings to report |
 | `references/supervise-tokens.md` | Any token other than `IDLE`, a `LOST` to diagnose, or the stdout-tail fallback when the mailbox is unavailable |
 | `references/helper-internals.md` | `--spark`, a registered multi-repository `--cwd`, `asl outbox supervise` timeouts, progress heartbeats, or the helper's watcher and lease |
+| `references/run-history.md` | Before the first launch (not a resume), to run `asl retro check` on the plan; and in Step 4 when a pause, failed check or hang matches a pattern it reported |
 
 ## Purpose
 

@@ -50,6 +50,7 @@ Run split agent session plans one session at a time.
 everyday commands:
   {prog}                     what is running, what needs you, what just finished
   {prog} prepare PLAN.md     turn a plan into a loop-ready plan directory
+  {prog} retro check PLAN    what earlier runs warn about before it runs
   {prog} run PLAN_DIR        run it (use the command prepare prints)
   {prog} status PLAN         where one plan stands
   {prog} tail PLAN           follow a run as it happens

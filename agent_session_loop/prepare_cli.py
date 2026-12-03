@@ -63,7 +63,39 @@ _PREPARE_STEP_MARKERS = {
 }
 
 
-def _print_text_prepare(result: PrepareResult, *, plan_arg: str) -> None:
+def _retro_summary(result: PrepareResult, args: Any) -> dict[str, Any] | None:
+    """What earlier runs say about the prepared plan, best-effort.
+
+    Prepare never fails on this: run history is advice, and an unreadable
+    corpus or decisions file is reported as ``error`` in the summary instead.
+    """
+    if not result.ok or result.plan_dir is None:
+        return None
+    from . import retro, retro_decisions, retro_match
+
+    root = str(Path(os.path.expanduser(str(args.cwd))).resolve())
+    command = responses.format_command(
+        [program_name(), "retro", "check", str(result.plan_dir), "--cwd", root]
+    )
+    summary: dict[str, Any] = {"check_command": command}
+    state_dir = getattr(args, "state_dir", None)
+    try:
+        report = retro.collect_retro(state_dir=state_dir)
+        decisions = retro_decisions.load_decisions(state_dir)
+        matched = retro_match.match_plan(result.plan_dir, root, report, decisions)
+    except Exception as error:  # noqa: BLE001 - advice must never fail prepare
+        return summary | {"error": str(error)}
+    return summary | {
+        "warning_count": matched.warning_count,
+        "candidate_count": matched.candidate_count,
+        "titles": [risk["advice"] for risk in matched.timeout_risks]
+        + [match["title"] for match in matched.matches],
+    }
+
+
+def _print_text_prepare(
+    result: PrepareResult, *, plan_arg: str, retro: dict[str, Any] | None = None
+) -> None:
     print(f"Plan: {plan_arg}")
     if result.plan_dir is not None:
         print(f"Plan directory: {result.plan_dir}")
@@ -82,6 +114,15 @@ def _print_text_prepare(result: PrepareResult, *, plan_arg: str) -> None:
     for blocker in result.blockers:
         location = f" (session {blocker.session_id})" if blocker.session_id else ""
         print(f"  blocker [{blocker.stage}]{location}: {blocker.message}")
+    if retro is not None:
+        if "error" in retro:
+            print(f"Run history: unavailable ({retro['error']})")
+        elif retro["warning_count"] or retro["candidate_count"]:
+            print(
+                f"Run history: {retro['warning_count']} warning(s), "
+                f"{retro['candidate_count']} candidate(s) from earlier runs "
+                f"apply; review them before launching: {retro['check_command']}"
+            )
     if result.ok and result.run_command is not None:
         print(f"Run command: {result.run_command}")
     elif result.resume_command is not None:
@@ -305,6 +346,9 @@ def prepare_from_args(args: Any) -> int:
 
     fields = {**common_fields, **_result_payload_fields(result)}
     if result.ok:
+        retro_summary = _retro_summary(result, args)
+        if retro_summary is not None:
+            fields["retro"] = retro_summary
         if want_json:
             responses.print_json(
                 responses.success_payload(
@@ -312,7 +356,7 @@ def prepare_from_args(args: Any) -> int:
                 )
             )
         else:
-            _print_text_prepare(result, plan_arg=plan_arg)
+            _print_text_prepare(result, plan_arg=plan_arg, retro=retro_summary)
         return 0
 
     cli_trace_notes.note_reason(result.reason)

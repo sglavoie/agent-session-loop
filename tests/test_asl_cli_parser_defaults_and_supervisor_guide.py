@@ -362,6 +362,7 @@ class ParserDefaultsAndSupervisorGuideTests(unittest.TestCase):
                 "redirect-status",
                 "recover-conversation",
                 "acknowledge-external-changes",
+                "run-history",
                 "status",
                 "read-result",
             ],

@@ -130,7 +130,14 @@ asl metrics --json
 
 - `assurance.issues.by_category` gives the failure categories that actually occur.
 - `assurance.issues.recurrence_after_resolution_by_category` maps each category to the in-window sightings that came back *after* being resolved — the strongest priors, since the last fix did not really close them. Promote recurring categories the plan plausibly touches, highest count first. Prefer a prior over an invented failure mode.
-- **Degrade silently.** No `asl` on PATH, no ledger, or an empty window means the premortem runs on the plan alone. Never block planning on assurance history and never report its absence as an error.
+- Then read what earlier runs in the plan's repositories actually tripped on:
+
+  ```bash
+  asl retro --json
+  ```
+
+  Keep the `patterns` whose `repo` is, contains or sits inside a repository the plan touches. A `check` pattern names a real command with its record (`evidence.failures` of `evidence.runs`, `median_seconds`, `timeouts`); a `pause` or `rejection` pattern names a stop that recurred across plans. These are the most concrete priors available: a failure mode built on one ("session 3's gate is `pnpm test:e2e`, which failed after 24 of 49 past turns and runs 32 minutes, so a repair loop can eat the run") beats an invented one. Skip patterns whose `decision` is `dismissed`.
+- **Degrade silently.** No `asl` on PATH, no ledger, no run history, or an empty window means the premortem runs on the plan alone. Never block planning on assurance history or run history and never report its absence as an error.
 
 **The question is fixed in form.** Do not soften it into "what are the risks?":
 
@@ -334,6 +341,8 @@ If completeness dimensions remain thin or missing afterwards, fold in at most on
 - The session structure is deliberate and evidence-based. Keep the unconstrained ideal distinct from the next executable increment. Do not add artificial sessions solely for `asl prepare`, and do not narrow scope unless the user explicitly chooses that reduction (recording it under `## Consciously Deferred`).
 
 Derive done criteria and verification recipes from the plan and the Step I2 research; ask the user (one AskUserQuestion round at most) only when a verification command is genuinely unknowable from both.
+
+**Apply run history to every Verify recipe.** When a check runs a command an `asl retro` pattern already knows (same repository, same or prefix-matching argv), follow that pattern's `advice` instead of rediscovering it mid-run: set `timeout_seconds` above the command's observed `max_seconds` with headroom; keep a `slow` gate for the final session and give earlier sessions a narrower check; for a `fails-often` gate, tell the session in its instructions to run that command itself before writing its handoff, and add an `on_failure_of` diagnostic that captures the failure. `asl prepare` repeats this match on the prepared plan (its `Run history:` line), so anything left here surfaces there.
 
 **Bind the premortem output to enforcement.** Every Step I4.5 failure mode lands in exactly one of two places:
 

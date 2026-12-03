@@ -89,7 +89,7 @@ Capture stdout. Parse the JSON body. Expect the stable shape emitted by `agent_s
 
 If exit code is non-zero and the JSON body contains a `reason` of `plan-structure`, print the error and stop — the plan directory itself is malformed and must be repaired or recreated with `session-split` before this skill can help. A `reason` of `plan-not-found` means no directory exists at that path: print the error and the `plan-structure.missing` repair hint, and stop so the user can supply the right `<plan-dir>` (a typo or a moved plan), rather than recommending a re-split.
 
-If `ok` is `True` and the baseline already has no red/yellow findings, skip directly to Step 5 (Mark Loop-Ready). If the only red/yellow findings are `manifest-readiness` and/or `progress-journal-missing` findings, also skip to Step 5: `asl preflight --mark-loop-ready` is the canonical repair for missing readiness metadata, stale readiness SHA, and `draft`/`reviewed` readiness state, **and** it auto-backfills stale/missing `progress.md` (force semantics) when `progress-journal-missing` is the only remaining non-readiness blocker. Both repairs surface in the JSON payload's `auto_repairs` array.
+If `ok` is `True` and the baseline already has no red/yellow findings, skip directly to Step 4e (Run-History Pass), then Step 5 (Mark Loop-Ready). If the only red/yellow findings are `manifest-readiness` and/or `progress-journal-missing` findings, also skip to Step 4e, then Step 5: `asl preflight --mark-loop-ready` is the canonical repair for missing readiness metadata, stale readiness SHA, and `draft`/`reviewed` readiness state, **and** it auto-backfills stale/missing `progress.md` (force semantics) when `progress-journal-missing` is the only remaining non-readiness blocker. Both repairs surface in the JSON payload's `auto_repairs` array.
 
 Print a one-line baseline summary (e.g., `Baseline: 3 red, 2 yellow, 8 green`) so the user can see the starting state.
 
@@ -214,13 +214,33 @@ After processing the round's batch, rerun `asl preflight <plan-dir> --json` with
 
 Compare `findings_by_severity` against the previous report:
 
-- If red+yellow strictly decreased: continue to the next round with the remaining unresolved findings, unless only `manifest-readiness` and/or `progress-journal-missing` findings remain; in that case proceed to Step 5 (both are auto-repaired by `asl preflight --mark-loop-ready`).
+- If red+yellow strictly decreased: continue to the next round with the remaining unresolved findings, unless only `manifest-readiness` and/or `progress-journal-missing` findings remain; in that case proceed to Step 4e, then Step 5 (both are auto-repaired by `asl preflight --mark-loop-ready`).
 - If red+yellow stayed the same or increased: surface the diff to the user. Ask whether to retry the same batch with different answers, skip to the next finding, or stop. Do not silently loop on findings that are not improving.
-- If red+yellow reached zero: proceed to Step 5.
+- If red+yellow reached zero: proceed to Step 4e, then Step 5.
 
 Always rebuild the `(finding, hint)` pairs from the fresh report. Hint identity may change (for example, `manifest-readiness.sha-mismatch` may become `manifest-readiness.state-not-loop-ready` after an edit) and stale pairs must not drive a new question.
 
 If five rounds complete without reaching green, stop the loop. Step 5 will refuse to mark loop-ready and Step 6 will report what is left.
+
+### Step 4e: Run-History Pass
+
+Run this once, on every path into Step 5 (including the Step 2 shortcuts), before marking loop-ready: an edit after the mark would make the readiness SHA stale again.
+
+```text
+asl retro check <plan-dir> --json [--cwd <root>] [--state-dir <dir>]
+```
+
+It matches what earlier runs tripped on against this plan's pending sessions; it never blocks readiness, so treat it as evidence for edits, not as findings to drive to zero.
+
+- Every `timeout_risks` entry is a fact: the check's `timeout_seconds` is below the longest run the same command needed before. Raise it in the session file to the suggested value in its `advice` without asking; list it among the edits.
+- For `matches`, take at most 3, `warning` tier first, and ask one AskUserQuestion round (header `Run history`, `multiSelect: false` per question). Name the pattern's `title`, the `sessions` it hits and its `evidence` in the question, and offer:
+  - `Apply advice` / the pattern's first `advice` line, applied as a session-file edit (instructions or Verify recipe)
+  - `Keep as is` / "Leave the plan unchanged this time"
+  - `Dismiss pattern` / "Run `asl retro dismiss <pattern_id>`; it stops being reported"
+  - `Accept pattern` (only for a `candidate`) / "Run `asl retro accept <pattern_id>`; later checks report it as a warning", combined with `Apply advice`
+- Run `asl retro accept` or `asl retro dismiss` only when the user picked that option; the decision is theirs. Pass `--note` with their reason when they gave one.
+- After any edit, rerun `asl preflight <plan-dir> --json` with the forwarded flags and return to Step 4 if it found something new.
+- Degrade silently: when `asl retro check` is unavailable or fails, skip this step and say so in one line of the final report.
 
 ### Step 5: Mark Loop-Ready
 
@@ -253,6 +273,7 @@ Edits applied:
 - <file>: <one-line change>
 - <file>: <one-line change>
 
+Run history: <W> warning(s), <C> candidate(s); <applied>/<asked> applied, <timeouts> timeout(s) raised
 Loop-ready: marked | not marked (<reason>)
 
 Next step:

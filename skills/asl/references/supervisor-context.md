@@ -67,6 +67,8 @@ Supervise and answer
     asl control recover-conversation PLAN_DIR --json
   acknowledge-external-changes: Preview a retained workspace incident. Acceptance requires explicit operator authorization of independent changes, a reviewed digest and reason; --checkpoint-retained separately authorizes retained-work commits. Never infer authorship or acknowledge a writable repository.
     asl acknowledge-external-changes PLAN_DIR --session SESSION_ID --repository ALIAS --json
+  run-history: Before the first launch (not a resume), list what earlier runs tripped on that applies to this plan: recurring pauses in its repository, gates that failed often or ran long, and timeouts below what a command needed before. Pass the run command's own --cwd when it has one. Advice only: it never blocks the launch, and a loop-ready plan is never edited to apply it.
+    asl retro check PLAN_DIR --json
   status: Recover run state after DONE outcome=error or LOST, and before treating a plan as idle.
     asl status PLAN_DIR --json
   read-result: Read the detached helper's verdict from the handshake's result_path once DONE ends the loop; fall back to asl status when the outcome was error.

@@ -96,6 +96,11 @@ Afterwards, `asl` on its own shows what is running, what needs you and what
 just finished, and `asl status` takes a prefix of a plan's id or a word from
 its title in place of the full directory.
 
+`asl retro` lists the failures that keep coming back across earlier runs (gates
+that fail often, run long or time out, and repeated pauses), each with the plan
+change that avoids it; `asl prepare` reports the ones that apply to the plan it
+just prepared, and `asl retro check PLAN_DIR` repeats that check on demand.
+
 `asl harness-compat` classifies the installed `claude` CLI against the tested
 version window without using any model; `asl doctor` needs a plan directory, so
 it runs once one exists, and checks the working directory, the harness

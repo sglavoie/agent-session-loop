@@ -62,3 +62,4 @@ The full reference is split into the files below, in reading order. Section anch
 - [Supervision Bridge](agent-session-loop/25-supervision-bridge.md)
 - [Observational and mutation guarantees](agent-session-loop/26-observational-and-mutation-guarantees.md)
 - [Redirect recovery before restarting](agent-session-loop/27-redirect-recovery-before-restarting.md)
+- [Run history: `asl retro`](agent-session-loop/28-run-history-retro.md)

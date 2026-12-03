@@ -42,6 +42,7 @@ def program_name(argv0: str | None = None) -> str:
 # `test_cli_build_time_default_constants_match_source_modules` guard keeps these
 # in sync with their authoritative definitions.
 _METRICS_DEFAULT_SINCE_DAYS = 7  # metrics.DEFAULT_SINCE_DAYS
+_RETRO_DEFAULT_SINCE_DAYS = 90  # retro.DEFAULT_SINCE_DAYS
 
 
 _RETENTION_DEFAULT_MAX_AGE_DAYS = 30.0  # retention.DEFAULT_MAX_AGE_DAYS

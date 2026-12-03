@@ -18,6 +18,7 @@ ASL_SKILL_REVIEW_FINDINGS = "skills/asl/references/review-findings.md"
 ASL_SKILL_SUPERVISOR_AUDIT = "skills/asl/references/supervisor-audit.md"
 ASL_SKILL_HELPER_INTERNALS = "skills/asl/references/helper-internals.md"
 ASL_SKILL_SUPERVISE_TOKENS = "skills/asl/references/supervise-tokens.md"
+ASL_SKILL_RUN_HISTORY = "skills/asl/references/run-history.md"
 #: Every on-demand reference `SKILL.md` must point at.
 ASL_SKILL_ON_DEMAND_REFERENCES = (
     ASL_SKILL_MID_RUN_CONTROLS,
@@ -27,6 +28,7 @@ ASL_SKILL_ON_DEMAND_REFERENCES = (
     ASL_SKILL_SUPERVISOR_AUDIT,
     ASL_SKILL_HELPER_INTERNALS,
     ASL_SKILL_SUPERVISE_TOKENS,
+    ASL_SKILL_RUN_HISTORY,
 )
 
 

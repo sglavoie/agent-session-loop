@@ -267,6 +267,18 @@ def _operations_payload() -> list[dict[str, str]]:
             ),
         },
         {
+            "name": "run-history",
+            "description": (
+                "Before the first launch (not a resume), list what earlier runs "
+                "tripped on that applies to this plan: recurring pauses in its "
+                "repository, gates that failed often or ran long, and timeouts "
+                "below what a command needed before. Pass the run command's own "
+                "--cwd when it has one. Advice only: it never blocks the launch, "
+                "and a loop-ready plan is never edited to apply it."
+            ),
+            "command": f"asl retro check {PLAN_DIR} --json",
+        },
+        {
             "name": "status",
             "description": (
                 "Recover run state after DONE outcome=error or LOST, and "
