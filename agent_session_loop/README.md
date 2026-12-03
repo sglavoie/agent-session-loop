@@ -334,6 +334,23 @@ tool writes or direct them to an already-authorized scratch location. This is
 worker guidance, not sandboxing or a guard exemption; tool caches do not justify
 widening a session's write scope.
 
+### Contract teeth
+
+`asl contract-teeth` (`contract_teeth.py`, CLI in `contract_teeth_cli.py`)
+runs a finished session's Verify recipe through the ordinary
+`verification_run.run_verification` against two scratch `git worktree`
+checkouts: the revision the session ended on and the one it started from.
+The range is read from the plan's event journal, where `turn_finished`
+write-guard evidence carries the HEAD moves a worker made and
+`commit_finished` the commits the runner made, or given with
+`--base`/`--after`. A registered workspace is rebuilt under the scratch root
+at each registry path and resolved with `workspaces.resolve_workspace`, so
+checks resolve exactly as they do in the real workspace. The operator's
+checkout is never touched, the worktrees are removed on every exit path, and
+the command refuses (`run-active`) while a run holds the plan's lock, because
+that run's write guard would see the scratch worktrees. See
+[Recipes that can fail](../docs/agent-session-loop/29-contract-teeth.md).
+
 ### Explicit plan-store write roots
 
 Before launching a selected session, ASL checks its completion contract's

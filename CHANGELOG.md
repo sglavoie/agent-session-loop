@@ -14,6 +14,16 @@ A polish and hardening round after the public release.
 
 ### Added
 
+- `asl contract-teeth PLAN_DIR` proves a session's Verify recipe can fail. It
+  runs the recipe in scratch worktrees at the revision the session finished on
+  and at the one it started from (read from the HEAD moves the run journal
+  recorded for it, or given with `--base`/`--after`), never touching the
+  checkout, and reports `bites` when only the finished work passes,
+  `toothless` when the recipe would have passed had the session done nothing,
+  and `inconclusive` when it cannot pass on a clean checkout. Each gate is
+  labelled `bites`, `blunt` or `unproven`. Without `--session` it sweeps every session with a
+  contract and a recorded range, and it refuses while a run holds the plan.
+
 - `asl retro` mines earlier runs for failures that keep coming back:
   verification commands that fail often, run long, time out or exhaust their
   repair budget, and pause or rejection reasons that recur in one repository.

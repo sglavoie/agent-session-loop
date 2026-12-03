@@ -133,8 +133,8 @@ root reports `reason: state-error`, and a bare label matching more than one
 existing plan directory reports `reason: ambiguous-plan` with
 `details.state_root` and a sorted `details.candidates` list of canonical paths.
 The missing-directory case is the same on every plan-scoped command: `run`,
-`doctor`, `questions`, `review-verdict`, `contract-check`, `baseline`,
-`register-repositories`, `compact-state`, `gc`, `unlock`,
+`doctor`, `questions`, `review-verdict`, `contract-check`, `contract-teeth`,
+`baseline`, `register-repositories`, `compact-state`, `gc`, `unlock`,
 `acknowledge-external-changes` and `accept-ref-updates` all report a `PLAN_DIR`
 that does not exist as `reason: plan-not-found` with `paused: false` (a `run`
 that never started is not a pause), while each keeps its own reason

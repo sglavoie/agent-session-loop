@@ -230,7 +230,8 @@ def _add_run_inspection_commands(
 def _add_check_commands(
     subparsers: argparse._SubParsersAction[_AgentSessionLoopArgumentParser],
 ) -> None:
-    """Checks: doctor, verify, contract-check, harness-compat, baseline."""
+    """Checks: doctor, verify, contract-check, contract-teeth, harness-compat,
+    baseline."""
     doctor_parser = subparsers.add_parser(
         "doctor",
         help="Check harness and path prerequisites.",
@@ -359,6 +360,69 @@ def _add_check_commands(
     contract_check_parser.set_defaults(
         handler_ref="verification_contract_check:contract_check_from_args"
     )
+
+    teeth_parser = subparsers.add_parser(
+        "contract-teeth",
+        help=(
+            "Prove each session's Verify recipe catches missing work: run it "
+            "in scratch worktrees after and before the session's commits."
+        ),
+    )
+    teeth_parser.add_argument(
+        "plan_dir", metavar="PLAN_DIR", help="Split plan directory to inspect"
+    )
+    teeth_parser.add_argument(
+        "--session",
+        default=None,
+        metavar="SESSION_ID",
+        help=(
+            "Check one session (default: every session with a contract and a "
+            "recorded commit range)"
+        ),
+    )
+    teeth_parser.add_argument(
+        "--cwd",
+        default=".",
+        help=(
+            "Repository root for a legacy plan or workspace root for a "
+            "registered plan (default: current directory)"
+        ),
+    )
+    teeth_parser.add_argument(
+        "--base",
+        action="append",
+        metavar="REV",
+        help=(
+            "Revision the session started from, overriding the recorded one "
+            "(ALIAS=REV per repository for a registered plan; repeatable)"
+        ),
+    )
+    teeth_parser.add_argument(
+        "--after",
+        action="append",
+        metavar="REV",
+        help=(
+            "Revision the session finished on, overriding the recorded one "
+            "(ALIAS=REV per repository for a registered plan; repeatable)"
+        ),
+    )
+    teeth_parser.add_argument(
+        "--keep-worktrees",
+        dest="keep_worktrees",
+        action="store_true",
+        help="Leave the scratch worktrees in place and print where they are",
+    )
+    teeth_parser.add_argument(
+        "--state-dir",
+        metavar="DIR",
+        help="Override operational state directory (where run history is read)",
+    )
+    teeth_parser.add_argument(
+        "--json",
+        action="store_true",
+        help="Print machine-readable JSON output",
+    )
+    teeth_parser.set_defaults(handler_ref="contract_teeth_cli:contract_teeth_from_args")
 
     harness_compat_parser = subparsers.add_parser(
         "harness-compat",

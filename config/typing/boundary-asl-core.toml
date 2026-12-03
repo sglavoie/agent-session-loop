@@ -116,6 +116,8 @@ module = [
     "agent_session_loop.contract_markdown",
     "agent_session_loop.contract_models",
     "agent_session_loop.contract_parsing",
+    "agent_session_loop.contract_teeth",
+    "agent_session_loop.contract_teeth_cli",
     "agent_session_loop.contracts",
     "agent_session_loop.control_cli",
     "agent_session_loop.control_cli_actions",

@@ -5,6 +5,7 @@ asl run PLAN_DIR [--cwd ROOT] [--harness codex|claude|copilot] [--harness-model 
 asl preflight PLAN_DIR [--cwd ROOT] [--harness codex|claude|copilot] [--commit-per-session|--commit-at-end] [--state-dir DIR] [--max-pending-sessions N] [--mark-loop-ready] [--json]
 asl verify PLAN_DIR --session ID [--cwd ROOT] [--artifact-dir DIR] [--json]
 asl contract-check PLAN_DIR [--session ID] [--cwd ROOT] [--agent-mux] [--state-dir DIR] [--json]
+asl contract-teeth PLAN_DIR [--session ID] [--cwd ROOT] [--base REV|ALIAS=REV ...] [--after REV|ALIAS=REV ...] [--keep-worktrees] [--state-dir DIR] [--json]
 asl harness-compat [--harness codex|claude|copilot ...] [--strict] [--json]
 asl baseline PLAN_DIR [--cwd ROOT] [--per-check-timeout SECONDS] [--total-timeout SECONDS] [--json]
 asl split (--plan-file PATH | --inline-stdin) --contracts-file PATH [--cwd ROOT] [--base-dir DIR] [--force-new] [--check] [--skill-prefix auto|codex|claude|copilot] [--analysis-file PATH] [--json]

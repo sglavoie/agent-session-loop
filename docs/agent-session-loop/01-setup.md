@@ -308,8 +308,9 @@ shapes. Required and optional fields:
   upward-traversing `..` segment. Without a registry, file and regex paths and
   command working directories retain the legacy absolute-path behavior;
   preflight still rejects unsafe relative file paths as before.
-  For `verify`, `contract-check`, and `baseline`, `--cwd` denotes the workspace
-  root when the plan has a registry and the legacy repository root otherwise.
+  For `verify`, `contract-check`, `contract-teeth` and `baseline`, `--cwd`
+  denotes the workspace root when the plan has a registry and the legacy
+  repository root otherwise.
   Commands and Python-module probes use the selected repository (plus the
   check's repository-relative `cwd`), while file and regex checks resolve under
   that same alias. JSON check rows and observer events include the alias,
@@ -407,6 +408,14 @@ Static check rows include `repo` (`null` for legacy checks), and verification
 observer start, finish, and skip events carry the same alias. This schema
 is also used by repository-aware execution: ASL resolves the alias through the
 validated workspace registry before diagnosing or running the check.
+
+`asl contract-teeth` checks the other half of a recipe's worth: that it can
+fail. It runs a finished session's recipe in scratch worktrees at the
+revision the session ended on and at the one it started from (both read from
+the run's recorded commits, or given with `--base`/`--after`), and reports
+`bites` when only the finished work passes, `toothless` when the recipe passes
+without it, and `inconclusive` when it cannot pass on a clean checkout. See
+[Recipes that can fail](29-contract-teeth.md).
 
 ### The AgentMux Compatibility Contract
 

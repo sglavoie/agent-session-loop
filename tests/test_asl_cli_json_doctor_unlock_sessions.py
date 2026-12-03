@@ -51,6 +51,7 @@ class MissingPlanDirectoryReasonTests(unittest.TestCase):
                 "run": ["run", missing, "--state-dir", state_dir],
                 "doctor": ["doctor", missing, "--harness", "codex"],
                 "contract-check": ["contract-check", missing],
+                "contract-teeth": ["contract-teeth", missing],
                 "baseline": ["baseline", missing],
                 "register-repositories": [
                     "register-repositories",

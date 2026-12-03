@@ -101,6 +101,10 @@ that fail often, run long or time out, and repeated pauses), each with the plan
 change that avoids it; `asl prepare` reports the ones that apply to the plan it
 just prepared, and `asl retro check PLAN_DIR` repeats that check on demand.
 
+After a run, `asl contract-teeth PLAN_DIR` checks that each session's Verify
+recipe can actually fail: it reruns the recipe in scratch worktrees with the
+session's commits taken away and flags any recipe that still passes.
+
 `asl harness-compat` classifies the installed `claude` CLI against the tested
 version window without using any model; `asl doctor` needs a plan directory, so
 it runs once one exists, and checks the working directory, the harness
