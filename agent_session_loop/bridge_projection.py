@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from . import (
+    bridge_summary_cache,
     events,
     intervention,
     mailbox,
@@ -325,13 +326,34 @@ def _snapshot_selection_key(row: Mapping[str, Any]) -> tuple[Any, ...]:
     )
 
 
+def _plan_summary(
+    discovered: plan_pins_models.DiscoveredPlan,
+    state_dir: str | Path | None,
+    summary_cache: bridge_summary_cache.SummaryCache | None,
+) -> plan_summary_model.PlanSummary:
+    def build() -> plan_summary_model.PlanSummary:
+        return plan_summary.build_plan_summary(
+            discovered, state_dir=state_dir, reclaim=False
+        )
+
+    if summary_cache is None:
+        return build()
+    return summary_cache.summary(discovered, state_dir=state_dir, build=build)
+
+
 def build_runs_snapshot(
     *,
     state_dir: str | Path | None = None,
     plan_roots: Iterable[str | Path] = (),
     include_default_dirs: bool = True,
+    summary_cache: bridge_summary_cache.SummaryCache | None = None,
 ) -> dict[str, Any]:
-    """Build the deterministic active/actionable projection of every plan."""
+    """Build the deterministic active/actionable projection of every plan.
+
+    ``summary_cache`` lets a long-lived caller reuse settled plan summaries
+    from its previous walk instead of rebuilding every one; see
+    :mod:`bridge_summary_cache` for what it may serve and for how long.
+    """
     warnings: list[str] = []
     rows: list[dict[str, Any]] = []
     try:
@@ -345,12 +367,12 @@ def build_runs_snapshot(
             warnings=(f"discovery failed: {error}",)
         )
     warnings.extend(discovery.warnings)
+    if summary_cache is not None:
+        summary_cache.retain(discovery.plans)
 
     for discovered in discovery.plans:
         try:
-            summary = plan_summary.build_plan_summary(
-                discovered, state_dir=state_dir, reclaim=False
-            )
+            summary = _plan_summary(discovered, state_dir, summary_cache)
             if summary.primary_state not in ACTIVE_PRIMARY_STATES:
                 continue
             rows.append(project_row(summary, state_dir=state_dir))

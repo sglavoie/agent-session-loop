@@ -211,8 +211,28 @@ class BridgeProjectionFailureBackoffTests(unittest.TestCase):
 
         owed = worker.cycle()
 
-        self.assertEqual(bridge_protocol.PROJECTION_RETRY_INTERVAL_SECONDS, owed)
+        # A ten-second failure owes the retry interval at least, and the rest
+        # the busy fraction demands of a walk that cost ten seconds.
+        rest = 10.0 * (1.0 / bridge_protocol.PROJECTION_MAX_BUSY_FRACTION - 1.0)
+        self.assertEqual(
+            max(bridge_protocol.PROJECTION_RETRY_INTERVAL_SECONDS, rest), owed
+        )
         self.assertEqual(1, worker.cadence()["failed_projections"])
+
+    def test_a_cheap_failed_walk_owes_the_retry_interval(self) -> None:
+        clock = [0.0]
+
+        def build() -> dict[str, Any]:
+            clock[0] += 0.01
+            raise OSError("the corpus went away")
+
+        worker = bridge_workers.ProjectionWorker(
+            build, interval=0.0, clock=lambda: clock[0]
+        )
+
+        self.assertEqual(
+            bridge_protocol.PROJECTION_RETRY_INTERVAL_SECONDS, worker.cycle()
+        )
 
     def test_the_event_loop_keeps_answering_between_failed_projections(self) -> None:
         clock = [0.0]

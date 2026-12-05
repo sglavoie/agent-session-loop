@@ -24,6 +24,7 @@ from .bridge_protocol import (
     encode_frame,
 )
 from .bridge_session import BridgeSession
+from .bridge_summary_cache import SummaryCache
 from .bridge_workers import ProjectionWorker
 
 
@@ -162,11 +163,15 @@ def serve_stdio(
 ) -> int:
     """Run the bridge server loop until the client closes the stream."""
 
+    # Owned by the projection worker's thread, the only caller of build().
+    summary_cache = SummaryCache()
+
     def build() -> dict[str, Any]:
         return build_runs_snapshot(
             state_dir=state_dir,
             plan_roots=plan_roots,
             include_default_dirs=include_default_dirs,
+            summary_cache=summary_cache,
         )
 
     worker = ProjectionWorker(build, interval=poll_interval, clock=clock)

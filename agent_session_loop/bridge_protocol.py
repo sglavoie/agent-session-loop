@@ -71,6 +71,13 @@ POLL_INTERVAL_SECONDS = 1.0
 PROJECTION_RETRY_INTERVAL_SECONDS = 1.0
 
 
+# The most of its wall-clock time the projection worker may spend walking. A
+# walk that overruns the poll interval is owed a rest in proportion to its own
+# cost, so a corpus that cannot be walked inside the interval slows the cadence
+# instead of pinning a core with back-to-back walks for the bridge's lifetime.
+PROJECTION_MAX_BUSY_FRACTION = 0.25
+
+
 # How long a stopping bridge waits for an in-flight projection to notice. A
 # build cannot be interrupted mid-walk, so this is bounded by the corpus cost
 # rather than by the client's shutdown grace; the thread is a daemon thread, so

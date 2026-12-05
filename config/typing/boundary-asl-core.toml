@@ -76,6 +76,7 @@ module = [
     "agent_session_loop.bridge_server",
     "agent_session_loop.bridge_session",
     "agent_session_loop.bridge_session_state",
+    "agent_session_loop.bridge_summary_cache",
     "agent_session_loop.bridge_workers",
     "agent_session_loop.claude_guidance_hook",
     "agent_session_loop.claude_stream",

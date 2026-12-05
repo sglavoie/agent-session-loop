@@ -204,15 +204,48 @@ class BridgeProjectionCadenceTests(unittest.TestCase):
         )
         return worker, clock, builds
 
-    def test_an_overrunning_walk_owes_no_wait_before_the_next_one(self) -> None:
-        """The regression: a ten-second walk used to observe change every twenty."""
+    def test_an_overrunning_walk_owes_a_rest_in_proportion_to_its_cost(self) -> None:
+        """The regression: walks that overran ran back to back and pinned a core."""
         worker, clock, _ = self._worker(cost=10.0)
+        fraction = bridge_protocol.PROJECTION_MAX_BUSY_FRACTION
+        rest = 10.0 * (1.0 / fraction - 1.0)
 
-        self.assertEqual(0.0, worker.cycle())
-        self.assertEqual(10.0, clock[0])
-        self.assertEqual(0.0, worker.cycle())
-        self.assertEqual(20.0, clock[0])
-        self.assertEqual(10.0, worker.cadence()["observed_interval_seconds"])
+        owed = worker.cycle()
+
+        self.assertGreater(owed, 0.0)
+        self.assertAlmostEqual(rest, owed)
+        self.assertAlmostEqual(fraction, 10.0 / (10.0 + owed))
+        clock[0] += owed
+        worker.cycle()
+        self.assertAlmostEqual(
+            10.0 + rest, worker.cadence()["observed_interval_seconds"]
+        )
+
+    def test_the_worker_never_walks_more_than_its_busy_fraction(self) -> None:
+        for cost in (0.5, 1.0, 1.4, 3.0, 60.0):
+            with self.subTest(cost=cost):
+                worker, clock, builds = self._worker(cost=cost)
+                for _ in range(10):
+                    owed = worker.cycle()
+                    clock[0] += owed
+                busy = cost * len(builds) / clock[0]
+                self.assertLessEqual(
+                    busy, bridge_protocol.PROJECTION_MAX_BUSY_FRACTION + 1e-9
+                )
+
+    def test_a_walk_well_inside_the_interval_still_waits_out_the_interval(
+        self,
+    ) -> None:
+        worker, clock, _ = self._worker(cost=0.01)
+
+        self.assertAlmostEqual(0.99, worker.cycle())
+
+    def test_the_busy_fraction_must_leave_the_worker_some_rest(self) -> None:
+        for fraction in (0.0, -0.5, 1.5):
+            with self.subTest(fraction=fraction), self.assertRaises(ValueError):
+                bridge_workers.ProjectionWorker(
+                    dict, interval=1.0, busy_fraction=fraction
+                )
 
     def test_a_walk_inside_the_interval_waits_out_the_declared_cadence(self) -> None:
         worker, clock, _ = self._worker(cost=0.1)
@@ -234,12 +267,15 @@ class BridgeProjectionCadenceTests(unittest.TestCase):
         clock[0] += 2.0
         cadence = worker.cadence()
 
+        rest = 10.0 * (1.0 / bridge_protocol.PROJECTION_MAX_BUSY_FRACTION - 1.0)
         self.assertEqual(1.0, cadence["interval_seconds"])
         self.assertEqual(10.0, cadence["build_seconds"])
         self.assertEqual(2.0, cadence["age_seconds"])
+        self.assertEqual(10.0 + rest, cadence["observed_interval_seconds"])
         # Read at the start of a ten-second walk, ten seconds old when it
-        # landed, two seconds old since, and not replaced for another ten.
-        self.assertEqual(22.0, cadence["staleness_bound_seconds"])
+        # landed, two seconds old since, and not replaced until the rest that
+        # walk owes and the next walk have both run.
+        self.assertEqual(22.0 + rest, cadence["staleness_bound_seconds"])
         self.assertEqual(0, cadence["failed_projections"])
 
     def test_a_failed_walk_is_counted_and_does_not_replace_the_last_projection(
@@ -302,7 +338,8 @@ class BridgeProjectionCadenceTests(unittest.TestCase):
         # failure that aged it must not claim to have built it in 0.1.
         self.assertEqual(10.0, cadence["build_seconds"])
         self.assertEqual(0.1, cadence["age_seconds"])
-        self.assertEqual(20.1, cadence["staleness_bound_seconds"])
+        rest = 10.0 * (1.0 / bridge_protocol.PROJECTION_MAX_BUSY_FRACTION - 1.0)
+        self.assertAlmostEqual(20.1 + rest, cadence["staleness_bound_seconds"])
         self.assertEqual(
             after_success["observed_interval_seconds"],
             cadence["observed_interval_seconds"],
@@ -420,9 +457,12 @@ class BridgeProjectionCadenceTests(unittest.TestCase):
 
         cadence = session.runs_snapshot()["projection"]
 
+        # Ten seconds of walking owes the rest the busy fraction demands, so
+        # the next walk starts that much later than the walk alone suggests.
+        rest = 10.0 * (1.0 / bridge_protocol.PROJECTION_MAX_BUSY_FRACTION - 1.0)
         self.assertEqual(1.0, cadence["interval_seconds"])
-        self.assertEqual(10.0, cadence["observed_interval_seconds"])
-        self.assertEqual(20.0, cadence["staleness_bound_seconds"])
+        self.assertEqual(10.0 + rest, cadence["observed_interval_seconds"])
+        self.assertEqual(20.0 + rest, cadence["staleness_bound_seconds"])
 
     def test_the_cadence_block_never_moves_the_digest(self) -> None:
         """Measured durations jitter; a corpus that did not change did not change."""

@@ -11,6 +11,7 @@ from typing import Any
 
 from .bridge_protocol import (
     POLL_INTERVAL_SECONDS,
+    PROJECTION_MAX_BUSY_FRACTION,
     PROJECTION_RETRY_INTERVAL_SECONDS,
     WORKER_JOIN_TIMEOUT_SECONDS,
 )
@@ -40,8 +41,10 @@ class ProjectionWorker:
 
     Here the build runs on its own thread and the next one is owed ``interval``
     after the last one *started*, so change observation begins on the declared
-    cadence and only a corpus that cannot be walked within it slips — by the
-    overrun, never by a second full build.
+    cadence. A corpus that cannot be walked within it is owed a rest in
+    proportion to the walk instead: back-to-back walks kept one core at 100%
+    for as long as the bridge lived, so the worker spends at most
+    ``busy_fraction`` of its time walking and the cadence stretches to match.
     """
 
     def __init__(
@@ -50,11 +53,15 @@ class ProjectionWorker:
         *,
         interval: float = POLL_INTERVAL_SECONDS,
         retry_interval: float = PROJECTION_RETRY_INTERVAL_SECONDS,
+        busy_fraction: float = PROJECTION_MAX_BUSY_FRACTION,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
+        if not 0.0 < busy_fraction <= 1.0:
+            raise ValueError(f"busy_fraction must be in (0, 1]: {busy_fraction}")
         self._build = build
         self._interval = interval
         self._retry_interval = retry_interval
+        self._busy_fraction = busy_fraction
         self._clock = clock
         self._lock = threading.Lock()
         self._settled = threading.Condition(self._lock)
@@ -91,8 +98,6 @@ class ProjectionWorker:
 
     def _run(self) -> None:
         while not self._stopped.is_set():
-            # A build that overruns its interval owes no wait at all, so the
-            # cadence degrades to the corpus cost instead of to twice it.
             self._stopped.wait(self.cycle())
 
     def cycle(self) -> float:
@@ -106,12 +111,21 @@ class ProjectionWorker:
             snapshot = self._build()
         except Exception as error:  # noqa: BLE001 - one bad walk must not end the loop
             self._record(started, failure=error)
-            # An overrunning *successful* walk owes no wait because it published
-            # something; an overrunning failed one published nothing, so
-            # retrying it at once only spends the same cost again.
-            return max(self._retry_interval, started + self._interval - self._clock())
+            # A failed walk published nothing, so retrying it at once only
+            # spends the same cost again: it owes at least the retry interval.
+            finished = self._clock()
+            return max(
+                self._retry_interval,
+                started + self._interval - finished,
+                self._rest(finished - started),
+            )
         self._record(started, snapshot=snapshot)
-        return max(0.0, started + self._interval - self._clock())
+        finished = self._clock()
+        return max(started + self._interval - finished, self._rest(finished - started))
+
+    def _rest(self, build_seconds: float) -> float:
+        """The least wait a walk of ``build_seconds`` owes the next one."""
+        return max(0.0, build_seconds) * (1.0 / self._busy_fraction - 1.0)
 
     def _record(
         self,
@@ -168,7 +182,12 @@ class ProjectionWorker:
                 age = max(0.0, self._clock() - self._published_at)
             return projection_cadence(
                 interval=self._interval,
-                observed=self._observed_interval,
+                # The rest the last walk owes is part of the next interval
+                # whether or not a second walk has measured it yet.
+                observed=max(
+                    self._observed_interval,
+                    self._build_seconds + self._rest(self._build_seconds),
+                ),
                 build_seconds=self._build_seconds,
                 age=age,
                 failures=self._failures,

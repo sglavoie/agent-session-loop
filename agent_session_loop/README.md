@@ -186,6 +186,16 @@ then the freshest dated blockers, before undated backlog. The selected rows
 retain normal urgency order. The 200-row and frame-size ceilings still apply;
 omitted rows leave the snapshot explicitly partial.
 
+The bridge walks the corpus on its own thread, once per poll interval. A walk
+that overruns the interval is owed a rest in proportion to its cost, so the
+worker spends at most a quarter of its time walking
+(`PROJECTION_MAX_BUSY_FRACTION`) and the snapshot's `projection` block reports
+the stretched cadence. Each walk reuses the summary of a `ready`, `recent`, or
+`complete` plan while a stat-only fingerprint of its plan directory and state
+directory is unchanged, for at most 60 seconds. Plans in the intervention queue
+are summarized on every walk, because a dead lock holder or an expired reply
+wait changes their state with no file changing.
+
 Bridge question snapshots, body retrieval, intervention facts, and action
 validation select unanswered records owned by the displayed `run_id`. A live
 wait's timestamp, session, and turn come from its exact waiting question;
