@@ -53,7 +53,7 @@ while IFS= read -r -d '' rel; do
     # any absolute path to sh/bash, including Homebrew's.
     [[ "$(basename "$rel")" == *.* ]] && continue
     [[ -x "$f" ]] || continue
-    if head -1 "$f" 2>/dev/null | grep -qE '^#!\s*(/usr/bin/env\s+|/\S*/)(ba)?sh(\s|$)'; then
+    if head -1 "$f" 2>/dev/null | grep -E '^#!\s*(/usr/bin/env\s+|/\S*/)(ba)?sh(\s|$)' >/dev/null; then
         scripts+=("$f")
     fi
 done < <(git -C "$SCRIPT_DIR" ls-files -z --cached --others --exclude-standard)
