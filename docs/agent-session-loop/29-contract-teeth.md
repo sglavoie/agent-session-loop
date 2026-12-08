@@ -74,9 +74,8 @@ plan, `--cwd` must be inside a Git checkout).
 Both sides are detached `git worktree`s under one temporary directory; a
 registered plan's workspace is rebuilt there at each repository's registry
 path, so checks resolve exactly as they do in the real workspace. The
-worktrees are removed again (`git worktree remove`, then `git worktree prune`)
-however the command ends, unless `--keep-worktrees` asks to keep them; the
-session's `scratch_dir` then names where they are.
+command removes each scratch worktree by path on exit. With `--keep-worktrees`,
+the session's `scratch_dir` names the directory containing both checkouts.
 
 A fresh worktree holds only tracked files. A gate that depends on untracked
 setup (a virtualenv, `node_modules`, build output) therefore fails on the

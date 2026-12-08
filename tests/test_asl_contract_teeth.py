@@ -212,6 +212,27 @@ class ContractTeethVerdictTests(_TeethCase):
         worktrees = git_stdout(repo, "worktree", "list", "--porcelain")
         self.assertEqual(1, worktrees.count("worktree "))
 
+    def test_cleanup_preserves_an_offline_worktree(self) -> None:
+        repo, base, _after = self.legacy_repo()
+        other = self.root / "other"
+        _git(repo, "worktree", "add", "--detach", str(other))
+        (other / "wip.txt").write_text("staged\n", encoding="utf-8")
+        _git(other, "add", "wip.txt")
+        offline = other.rename(self.root / "offline")
+        write_plan(
+            self.plan_dir,
+            ("complete",),
+            contracts_by_id={"1": _contract_block(FEATURE_CHECK)},
+        )
+
+        code, payload = self.run_cli(
+            "--session", "1", "--cwd", str(repo), "--base", base
+        )
+
+        self.assertEqual(0, code, payload)
+        offline.rename(other)
+        self.assertEqual("A  wip.txt", git_stdout(other, "status", "--porcelain"))
+
     def test_kept_worktrees_are_reported_and_left_in_place(self) -> None:
         repo, base, _after = self.legacy_repo()
         write_plan(

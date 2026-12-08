@@ -22,9 +22,8 @@ reported as *inconclusive* rather than as teeth: a gate that cannot pass on a
 clean checkout of the session's own result proves nothing by failing before it.
 
 Nothing here writes outside the scratch directory except ``git worktree``
-bookkeeping in each source repository, which :func:`_scratch_worktrees`
-removes again (``git worktree remove`` then ``git worktree prune``) on every
-exit path unless the caller asks to keep the worktrees.
+bookkeeping for the scratch worktrees, which :func:`_scratch_worktrees`
+removes by path on exit unless the caller asks to keep them.
 """
 
 from __future__ import annotations
@@ -501,9 +500,6 @@ def _scratch_worktrees(
                 with suppress(OSError):
                     run_git(source_root, ["worktree", "remove", "--force", str(target)])
             shutil.rmtree(scratch, ignore_errors=True)
-            for source_root in {source for source, _target in created}:
-                with suppress(OSError):
-                    run_git(source_root, ["worktree", "prune"])
 
 
 def _side_context(
