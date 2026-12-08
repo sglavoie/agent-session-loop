@@ -71,11 +71,10 @@ RUN_FLAG_SPEC: tuple[RunFlag, ...] = (
     RunFlag(
         dest="cwd",
         option_strings=("--cwd",),
-        cli_default=".",
         help=(
             "Repository root for a legacy plan or workspace root for a "
-            "registered plan "
-            "(default: current directory)"
+            "registered plan (default: prepared root, or current directory "
+            "for an unbound plan)"
         ),
     ),
     RunFlag(

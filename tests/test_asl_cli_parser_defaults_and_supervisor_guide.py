@@ -156,11 +156,13 @@ class ParserDefaultsAndSupervisorGuideTests(unittest.TestCase):
             parser.parse_args(["backfill-progress", "/tmp/plan", "--json"]).json
         )
 
-    def test_run_and_doctor_default_cwd_to_current_directory(self) -> None:
+    def test_run_leaves_cwd_unset_and_doctor_defaults_to_current_directory(
+        self,
+    ) -> None:
         parser = cli.build_parser()
 
         run_args = parser.parse_args(["run", "/tmp/plan"])
-        self.assertEqual(".", run_args.cwd)
+        self.assertIsNone(run_args.cwd)
 
         doctor_args = parser.parse_args(
             ["doctor", "--harness", "codex", "--plan-dir", "/tmp/plan"]

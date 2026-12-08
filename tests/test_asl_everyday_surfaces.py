@@ -586,23 +586,47 @@ class PreparedRootTests(TempDirCase):
         self.elsewhere.mkdir()
         plans_metadata.save_plan_metadata(self.plan, self.repo)
 
-    def _bound(self, cwd_arg: str, cwd: Path) -> Path | None:
+    def _bound(self, cwd_arg: str | None, cwd: Path) -> Path | None:
         args = argparse.Namespace(cwd=cwd_arg, plan_dir=str(self.plan))
         return run_inputs._prepared_root_for_unstated_cwd(args, cwd)
 
     def test_an_unstated_cwd_adopts_the_prepared_root(self) -> None:
-        self.assertEqual(self.repo, self._bound(".", self.elsewhere))
+        self.assertEqual(self.repo, self._bound(None, self.elsewhere))
 
     def test_a_stated_cwd_is_left_for_the_binding_check_to_refuse(self) -> None:
         self.assertIsNone(self._bound(str(self.elsewhere), self.elsewhere))
 
+    def test_explicit_dot_refuses_a_different_prepared_root(self) -> None:
+        stdout = io.StringIO()
+        with (
+            contextlib.chdir(self.elsewhere),
+            contextlib.redirect_stdout(stdout),
+            contextlib.redirect_stderr(io.StringIO()),
+        ):
+            code = cli.main(
+                [
+                    "run",
+                    str(self.plan),
+                    "--cwd",
+                    ".",
+                    "--dry-run",
+                    "--json",
+                    "--state-dir",
+                    str(self.state_dir),
+                ]
+            )
+        self.assertEqual(1, code)
+        payload = json.loads(stdout.getvalue())
+        self.assertEqual("workspace-error", payload["reason"])
+        self.assertEqual(str(self.elsewhere), payload["cwd"])
+
     def test_already_in_the_prepared_root_changes_nothing(self) -> None:
-        self.assertIsNone(self._bound(".", self.repo))
+        self.assertIsNone(self._bound(None, self.repo))
 
     def test_an_unbound_plan_changes_nothing(self) -> None:
         other = self.tmp / "unbound"
         write_plan(other, ("pending",))
-        args = argparse.Namespace(cwd=".", plan_dir=str(other))
+        args = argparse.Namespace(cwd=None, plan_dir=str(other))
         self.assertIsNone(
             run_inputs._prepared_root_for_unstated_cwd(args, self.elsewhere)
         )

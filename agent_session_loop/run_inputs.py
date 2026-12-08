@@ -164,13 +164,12 @@ def _all_sessions_complete(snapshot: plans_models.PlanSnapshot) -> bool:
 def _prepared_root_for_unstated_cwd(args: argparse.Namespace, cwd: Path) -> Path | None:
     """The plan's prepared root, when no ``--cwd`` was stated and it differs.
 
-    ``--cwd`` left at its ``.`` default states no intent about where to run,
-    and a prepared plan already records where it belongs. Returns that root
+    A prepared plan records where it belongs. Returns that root
     only when it is a real directory other than ``cwd``; an unreadable plan,
     an unbound one, or a stated ``--cwd`` returns ``None`` and the ordinary
     checks report whatever is wrong.
     """
-    if getattr(args, "cwd", None) != ".":
+    if args.cwd is not None:
         return None
     try:
         metadata = plans_metadata.load_plan_metadata(args.plan_dir)
@@ -196,7 +195,7 @@ def _validate_run_inputs(
     *,
     resolve_review_guard_excludes: ReviewGuardExcludeResolver,
 ) -> tuple[Path, int | None, int | None, str | None]:
-    cwd = plans_files.canonicalize_path(args.cwd)
+    cwd = plans_files.canonicalize_path(args.cwd or ".")
     bound = _prepared_root_for_unstated_cwd(args, cwd)
     if bound is not None:
         # Nothing is re-pointed: the stored binding is still the one checked

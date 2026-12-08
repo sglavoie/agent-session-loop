@@ -145,7 +145,7 @@ def _error_payload(
         commits=[],
         commit_groups=[],
         plan_dir=plan_dir,
-        cwd=str(cwd) if cwd is not None else str(getattr(args, "cwd", "")),
+        cwd=str(cwd or getattr(args, "cwd", None) or "."),
         harness=getattr(args, "harness", None),
         completed_sessions=[],
         completed_session_ids=[],
