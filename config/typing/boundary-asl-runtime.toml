@@ -9,6 +9,8 @@ module = [
     "agent_session_loop.plan_workspace",
     "agent_session_loop.review_verdict_gate",
     "agent_session_loop.run_actions",
+    "agent_session_loop.run_actions_models",
+    "agent_session_loop.run_actions_steps",
     "agent_session_loop.run_agent_mux_notify",
     "agent_session_loop.run_commit",
     "agent_session_loop.run_commit_invocation",

@@ -17,11 +17,13 @@ from .support_base import load_section_tests
 from . import asl_bridge_projection_section_hello as _asl_bridge_projection_section_1
 from . import asl_bridge_projection_section_runs as _asl_bridge_projection_section_2
 from . import asl_bridge_projection_section_session as _asl_bridge_projection_section_3
+from . import asl_bridge_projection_section_serve as _asl_bridge_projection_section_4
 
 _PARTS = (
     _asl_bridge_projection_section_1,
     _asl_bridge_projection_section_2,
     _asl_bridge_projection_section_3,
+    _asl_bridge_projection_section_4,
 )
 for _part in _PARTS:
     globals().update(
@@ -49,6 +51,7 @@ ASL_TEST_SHARDS = (
     "tests.asl_bridge_projection_section_hello",
     "tests.asl_bridge_projection_section_runs",
     "tests.asl_bridge_projection_section_session",
+    "tests.asl_bridge_projection_section_serve",
 )
 ASL_TEST_PORTABLE = True
 

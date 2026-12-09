@@ -3,22 +3,16 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
 from . import (
     events,
-    plans_errors,
     plans_models,
-    plans_registry,
     plans_session_ids,
-    plans_session_scope,
     plans_snapshot,
     review,
-    review_repair,
-    workspaces,
 )
 from .review_continuation_events import (
     _reopen_repeat_keys,
@@ -26,12 +20,10 @@ from .review_continuation_events import (
 )
 from .review_continuation_groups import (
     _cycle_source_id,
-    _event_repair_ids,
     _generated_repair_statuses,
     _generated_review_statuses,
     _reconciled_materialization_keys,
     _reopen_source_id,
-    _repair_group_records_from_children,
     _review_id_for_cycle_position,
 )
 from .review_continuation_models import (
@@ -40,6 +32,14 @@ from .review_continuation_models import (
     _nonempty_str,
     _nonnegative_int,
     _string_tuple,
+)
+from .review_continuation_repair_scopes import (  # noqa: F401
+    _DurableRepairScopes,
+    _parse_session_id_or_none,
+    _pending_repair_scope_gaps,
+    _repair_groups_from_children,
+    _repair_ids_for_source,
+    _resplit_repair_children,
 )
 
 
@@ -225,15 +225,6 @@ def review_cycle_state(
     }
 
 
-def _parse_session_id_or_none(value: str | None) -> plans_session_ids.SessionId | None:
-    if value is None:
-        return None
-    try:
-        return plans_session_ids.parse_session_id(value)
-    except ValueError:
-        return None
-
-
 def _latest_source(
     cycles: list[Mapping[str, Any]],
     review_statuses: Mapping[str, plans_models.SessionStatus],
@@ -375,183 +366,3 @@ def _eventless_review_disposition(
     ):
         return REVIEW_CYCLE_DISPOSITION_ALL_CLEAR
     return None
-
-
-def _repair_ids_for_source(
-    source_id: str,
-    records: tuple[ReviewEventRecord, ...],
-    generated: Mapping[str, plans_models.SessionStatus],
-) -> tuple[str, ...]:
-    ids = set(generated)
-    for record in records:
-        if record.name == events.REVIEW_CYCLE_EVENT:
-            event_source = _cycle_source_id(record.payload)
-        else:
-            event_source = _reopen_source_id(record.payload)
-        if event_source == source_id:
-            ids.update(_event_repair_ids(record.payload))
-
-    def sort_key(value: str) -> tuple[int, tuple[int, ...] | str]:
-        try:
-            return (0, plans_session_ids.parse_session_id(value).sort_key)
-        except ValueError:
-            return (1, value)
-
-    return tuple(sorted(ids, key=sort_key))
-
-
-def _resplit_repair_children(
-    snapshot: plans_models.PlanSnapshot,
-    repair_ids: Sequence[str],
-    generated: Mapping[str, plans_models.SessionStatus],
-) -> tuple[dict[str, plans_models.SessionStatus], frozenset[str]]:
-    """Descendants standing in for a repair child the plan no longer holds.
-
-    A repair session too large to run in one turn is resplit: the parent is
-    archived out of the plan and nested children take its place. Event lineage
-    still names the parent, and the children are authored fresh, so they need
-    not carry the repair marker their parent had. Read literally, that lineage
-    describes a child set the plan lost, which is what
-    ``repair-sessions-missing`` is for -- and a plan whose every repair had in
-    fact completed was reported terminal instead of being sent to the rereview
-    its findings still required (ASI-146).
-
-    The reconciliation stays fail-closed. A parent still present in the plan is
-    never treated as superseded, whatever it looks like inside: a repair child
-    that lost its own marker is a different failure and keeps the blocker it
-    already had. Only a parent the plan no longer holds at all, and only when
-    the plan holds sessions nested strictly beneath it, hands its place to
-    those descendants -- which then have to satisfy the same completion
-    accounting the parent would have.
-
-    Returns the descendants to account for and the parent ids they stand in
-    for; the parent ids stay in ``repair_session_ids`` because event lineage is
-    what the projection reports, not what it re-derives.
-    """
-    present = {session.id for session in snapshot.sessions}
-    children: dict[str, plans_models.SessionStatus] = {}
-    superseded: set[str] = set()
-    for repair_id in repair_ids:
-        if repair_id in generated or repair_id in present:
-            continue
-        parsed = _parse_session_id_or_none(repair_id)
-        if parsed is None:
-            continue
-        prefix = parsed.components
-        descendants = {
-            session.id: session
-            for session in snapshot.sessions
-            if session.session_id.components[: len(prefix)] == prefix
-            and len(session.session_id.components) > len(prefix)
-        }
-        if not descendants:
-            continue
-        children.update(descendants)
-        superseded.add(repair_id)
-    return children, frozenset(superseded)
-
-
-@dataclass(frozen=True)
-class _DurableRepairScopes:
-    """One parse pass over the durable repair children of a review session.
-
-    Both the ``repair_groups`` projection fallback and the pending-child write
-    scope comparison read this, so neither re-reads the children or the
-    manifest registry.
-    """
-
-    groups: tuple[Mapping[str, Any], ...]
-    registry: workspaces.RepositoryRegistry | None
-
-
-def _repair_groups_from_children(
-    plan_dir: Path,
-    generated: Mapping[str, plans_models.SessionStatus],
-) -> _DurableRepairScopes | None:
-    """Recover repository attribution from durable generated child sessions."""
-    groups = _repair_group_records_from_children(generated)
-    if groups is None:
-        return None
-    registry = plans_registry.read_repository_registry(plan_dir)
-    if registry is None:
-        return _DurableRepairScopes(groups, None)
-    attributed: list[Mapping[str, Any]] = []
-    for group in groups:
-        repair_session_id = str(group["repair_session_id"])
-        status = generated.get(repair_session_id)
-        if status is None:
-            return None
-        try:
-            text = status.path.read_text(encoding="utf-8")
-            scope = plans_session_scope.parse_session_scope(text, registry.aliases)
-        except OSError, plans_errors.PlanError:
-            return None
-        entry = dict(group)
-        entry["read_repositories"] = list(scope.reads)
-        entry["write_repositories"] = list(scope.writes)
-        attributed.append(entry)
-    return _DurableRepairScopes(tuple(attributed), registry)
-
-
-def _pending_repair_scope_gaps(
-    durable: _DurableRepairScopes | None,
-    pending_ids: Sequence[str],
-    planning: review_repair.ReviewRepairPlan,
-) -> tuple[Mapping[str, Any], ...]:
-    """Pending children whose durable write scope is narrower than required.
-
-    This compares record to record: the scope persisted in each pending child
-    against the scope its own findings require today. The retained guard is
-    deliberately not consulted, because it is derived from that same durable
-    scope and therefore agrees with it even when both are too narrow.
-
-    Only strict widening is reported, and only for pending children, so the
-    blocker clears as soon as the child is rewritten and can never strand a
-    completed one.
-    """
-    if durable is None or durable.registry is None:
-        return ()
-    grouped = dict(
-        review_repair.group_findings_by_repair_group(list(planning.validated_findings))
-    )
-    pending = frozenset(pending_ids)
-    gaps: list[Mapping[str, Any]] = []
-    for record in durable.groups:
-        repair_session_id = _nonempty_str(record.get("repair_session_id"))
-        repair_group = _nonempty_str(record.get("repair_group"))
-        durable_writes = _string_tuple(record.get("write_repositories"))
-        if (
-            repair_session_id is None
-            or repair_session_id not in pending
-            or repair_group is None
-            or durable_writes is None
-        ):
-            continue
-        group_findings = grouped.get(repair_group)
-        if not group_findings:
-            continue
-        try:
-            required = review_repair.repair_group_write_repository_sources(
-                repair_group,
-                group_findings,
-                repository_registry=durable.registry,
-            )
-        except review_repair.ReviewRepairError:
-            # Findings this malformed already surface as their own blocker;
-            # staying silent here keeps that diagnosis rather than masking it.
-            continue
-        persisted = frozenset(durable_writes)
-        missing = [alias for alias in required if alias not in persisted]
-        if not missing:
-            continue
-        gaps.append(
-            {
-                "repair_session_id": repair_session_id,
-                "repair_group": repair_group,
-                "durable_write_repositories": list(durable_writes),
-                "required_write_repositories": list(required),
-                "missing_write_repositories": missing,
-                "write_repository_sources": dict(required),
-            }
-        )
-    return tuple(gaps)
