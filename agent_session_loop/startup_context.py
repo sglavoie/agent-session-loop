@@ -24,314 +24,60 @@ skipped and never created.
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import stat
 import sys
-from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
 from . import durability, install_verify_common, supervisor_guide
-
-COMMAND_NAME = "startup-context"
-
-START_MARKER_PREFIX = "<!-- ASL_CONTEXT_START"
-
-END_MARKER = "<!-- ASL_CONTEXT_END -->"
-
-#: First line of every rendered card body. It is the only structural signal that
-#: identifies card prose that has escaped its markers.
-CARD_HEADING = "## ASL Supervision"
-
-#: Card-only prose and command labels used to recognize residue after a marker
-#: or heading is damaged. These signals are deliberately narrower than a bare
-#: ``asl`` mention so unrelated startup instructions remain unmanaged.
-CARD_RESIDUE_PREFIXES: tuple[str, ...] = (
-    "Supervising an `asl run` starts here.",
-    "Run the route command for anything not listed",
-    "- Route: `asl ",
-    "- Skill:",
-    "- Reference:",
-    "- supervise: `asl ",
-    "- reply: `asl ",
-    "- guidance: `asl ",
-    "- status: `asl ",
+from .startup_context_blocks import apply_block as apply_block
+from .startup_context_blocks import block_problem as block_problem
+from .startup_context_blocks import managed_blocks as managed_blocks
+from .startup_context_card import (
+    CARD_HEADING as CARD_HEADING,
 )
-
-#: Operations lifted from the guide model onto the card, in card order.
-CARD_OPERATIONS: tuple[str, ...] = ("supervise", "reply", "guidance", "status")
-
-REFERENCE_PATH = "skills/asl/references/supervisor-context.md"
-
-#: Path of the generated reference relative to an installed skill directory.
-INSTALLED_REFERENCE_PATH = "asl/references/supervisor-context.md"
-
-#: The reference is shared by every harness, so it lists all of them.
-REFERENCE_HARNESS = supervisor_guide.AUTO_HARNESS
-
-#: Rendering never consults the ambient environment: generated files must be a
-#: pure function of the guide model.
-RENDER_ENV: Mapping[str, str] = {}
-
-#: The command that creates a missing context file and refreshes a stale one.
-#: ``./install.py`` alone links skills but never renders the card.
-SYNC_REMEDY = "just sync-skills"
-
-
-@dataclass(frozen=True)
-class ContextTarget:
-    """One startup-context file, addressed relative to a home directory."""
-
-    installed_path: str
-    harness: str
-
-
-#: Every harness that loads a rendered card at session start.
-CONTEXT_HARNESSES: tuple[str, ...] = tuple(install_verify_common.CONTEXT_FILES)
-
-
-def context_targets(
-    roots: Iterable[install_verify_common.HarnessRoot],
-) -> tuple[ContextTarget, ...]:
-    """Return the context file of every discovered root whose harness has one.
-
-    Only roots that already exist are passed in (see
-    ``install_verify_common.discover_harness_roots``), so rendering never
-    creates a harness configuration directory.
-    """
-    targets: list[ContextTarget] = []
-    for root in roots:
-        context_file = root.context_file
-        if context_file is not None:
-            targets.append(ContextTarget(context_file, root.harness))
-    return tuple(targets)
+from .startup_context_card import (
+    CARD_OPERATIONS as CARD_OPERATIONS,
+)
+from .startup_context_card import (
+    CARD_RESIDUE_PREFIXES as CARD_RESIDUE_PREFIXES,
+)
+from .startup_context_card import (
+    COMMAND_NAME,
+    REFERENCE_HARNESS,
+    REFERENCE_PATH,
+    RENDER_ENV,
+    SYNC_REMEDY,
+    context_targets,
+    render_block,
+)
+from .startup_context_card import (
+    CONTEXT_HARNESSES as CONTEXT_HARNESSES,
+)
+from .startup_context_card import (
+    END_MARKER as END_MARKER,
+)
+from .startup_context_card import (
+    INSTALLED_REFERENCE_PATH as INSTALLED_REFERENCE_PATH,
+)
+from .startup_context_card import (
+    START_MARKER_PREFIX as START_MARKER_PREFIX,
+)
+from .startup_context_card import (
+    ContextTarget as ContextTarget,
+)
+from .startup_context_card import (
+    card_lines as card_lines,
+)
+from .startup_context_card import (
+    start_marker as start_marker,
+)
 
 
 def _repo_root() -> Path:
     return Path(__file__).resolve().parents[1]
-
-
-def card_lines(payload: Mapping[str, Any]) -> list[str]:
-    """Build the card body from the guide model."""
-    invocations = payload["skills"][0]["invocations"]
-    if len(invocations) == 1:
-        (invocation,) = invocations.values()
-        skill_line = f"- Skill: `{invocation}`"
-    else:
-        rendered = "; ".join(
-            f"{harness} `{invocation}`" for harness, invocation in invocations.items()
-        )
-        skill_line = f"- Skill: {rendered}"
-
-    commands = {
-        operation["name"]: operation["command"] for operation in payload["operations"]
-    }
-    lines = [
-        CARD_HEADING,
-        "",
-        "Supervising an `asl run` starts here. The `supervise` command below is the",
-        "loop: run it first, reissue it after every IDLE, and stop on DONE or LOST.",
-        "Run the route command for anything not listed - the detached helper launch,",
-        "`asl inbox resolve`, and which leaf `--help` to read - and load the full",
-        "skill only when the route is not enough.",
-        "",
-        "- Route: `asl supervisor-guide` (add `--json` for the same model as data).",
-        skill_line,
-        f"- Reference: `{INSTALLED_REFERENCE_PATH}` under the skills directory.",
-    ]
-    lines.extend(f"- {name}: `{commands[name]}`" for name in CARD_OPERATIONS)
-    return lines
-
-
-def _digest(body: str) -> str:
-    return hashlib.sha256(body.encode("utf-8")).hexdigest()[:12]
-
-
-def render_block(harness: str) -> str:
-    """Render the marked card block for one harness, without a trailing newline."""
-    payload = supervisor_guide.guide_payload(harness=harness, env=RENDER_ENV)
-    body = "\n".join(card_lines(payload))
-    return f"{START_MARKER_PREFIX} {_digest(body)} -->\n{body}\n{END_MARKER}"
-
-
-def start_marker(harness: str) -> str:
-    """Return the current start marker for one harness."""
-    return render_block(harness).split("\n", 1)[0]
-
-
-def _is_boundary(line: str) -> bool:
-    """Report whether ``line`` starts content an orphaned card body cannot own."""
-    return line.startswith("#") or line.startswith("<!--")
-
-
-def _is_card_residue(line: str) -> bool:
-    """Report whether ``line`` is structurally specific to the startup card."""
-    stripped = line.strip()
-    if stripped == CARD_HEADING:
-        return True
-    if stripped.startswith("## ") and not stripped.startswith("### "):
-        heading = stripped[3:].strip().casefold()
-        if "asl" in heading and heading.startswith("asl supervis"):
-            return True
-    return stripped.startswith(CARD_RESIDUE_PREFIXES)
-
-
-def _orphan_span_end(lines: Sequence[str], start: int) -> int:
-    """Return the last line of the card body under an unterminated start marker.
-
-    A damaged or missing card heading is recoverable when the following prose
-    still carries a card-specific structural signal. The candidate runs to the
-    last card-specific line before the next heading or HTML comment, so
-    neighbouring generated blocks, unrelated sections, and the operator's own
-    prose written directly after the card are never absorbed. When the body
-    cannot be identified the span is the marker line alone and any recognizable
-    residue is left for ``block_problem`` to reject.
-    """
-    if start + 1 >= len(lines):
-        return start
-
-    candidate_start = start + 1
-    end = start
-    scan_start = candidate_start
-    if lines[candidate_start].startswith("#"):
-        # A heading directly under the marker is the card's, damaged or not,
-        # once card prose below it confirms that.
-        scan_start += 1
-    elif _is_boundary(lines[candidate_start]):
-        return start
-
-    for index in range(candidate_start, len(lines)):
-        line = lines[index]
-        if index >= scan_start and _is_boundary(line):
-            break
-        if _is_card_residue(line):
-            end = index
-    if end == start:
-        return start
-    return end
-
-
-def _span_end(lines: Sequence[str], start: int) -> int:
-    for index in range(start + 1, len(lines)):
-        line = lines[index]
-        if line == END_MARKER:
-            return index
-        if line.startswith(START_MARKER_PREFIX):
-            break
-    return _orphan_span_end(lines, start)
-
-
-def _block_spans(lines: Sequence[str]) -> list[tuple[int, int]]:
-    """Return inclusive line spans of managed blocks, malformed markers included.
-
-    A start marker is recognized by its prefix alone, so a corrupted digest is
-    still treated as a managed block rather than as unrelated text. A start
-    marker pairs only with an end marker that precedes any later start marker;
-    with no such end marker the span covers the orphaned card body when that
-    body can be safely identified, and otherwise the marker line alone. A stray
-    end marker spans its own line only.
-    """
-    spans: list[tuple[int, int]] = []
-    index = 0
-    while index < len(lines):
-        line = lines[index]
-        if line.startswith(START_MARKER_PREFIX):
-            end = _span_end(lines, index)
-            spans.append((index, end))
-            index = end + 1
-            continue
-        if line == END_MARKER:
-            spans.append((index, index))
-        index += 1
-    return spans
-
-
-def managed_blocks(text: str) -> list[str]:
-    """Return every managed block in ``text``, malformed ones included."""
-    lines = text.split("\n")
-    return ["\n".join(lines[start : end + 1]) for start, end in _block_spans(lines)]
-
-
-def apply_block(text: str, block: str) -> str:
-    """Collapse every managed block into one canonical block.
-
-    All bytes outside the managed blocks are preserved, including trailing
-    blank lines at end of file; only blank lines directly around the block are
-    normalized so the result is idempotent.
-    """
-    trailing_newlines = len(text) - len(text.rstrip("\n"))
-    if text == "":
-        # Newly created generated files follow the repository's text-file
-        # convention even though there are no pre-existing bytes to preserve.
-        trailing_newlines = 1
-    body = text[:-trailing_newlines] if trailing_newlines else text
-    lines = body.split("\n") if body else []
-
-    spans = _block_spans(lines)
-    if spans:
-        head = lines[: spans[0][0]]
-        managed = {index for start, end in spans for index in range(start, end + 1)}
-        tail = [
-            line
-            for index, line in enumerate(lines)
-            if index > spans[0][1] and index not in managed
-        ]
-    else:
-        head = list(lines)
-        tail = []
-
-    while head and not head[-1].strip():
-        head.pop()
-    while tail and not tail[0].strip():
-        tail.pop(0)
-
-    rendered = list(head)
-    if head:
-        rendered.append("")
-    rendered.extend(block.split("\n"))
-    if tail:
-        rendered.append("")
-        rendered.extend(tail)
-    return "\n".join(rendered) + ("\n" * trailing_newlines)
-
-
-def _card_text_outside_blocks(text: str) -> bool:
-    """Report whether card prose survives outside every managed block."""
-    lines = text.split("\n")
-    managed = {
-        index for start, end in _block_spans(lines) for index in range(start, end + 1)
-    }
-    return any(
-        _is_card_residue(line)
-        for index, line in enumerate(lines)
-        if index not in managed
-    )
-
-
-def block_problem(text: str, expected_block: str) -> str | None:
-    """Describe why ``text`` fails to carry exactly one ``expected_block``."""
-    expected_marker = expected_block.split("\n", 1)[0]
-    blocks = managed_blocks(text)
-    if not blocks:
-        return f"is missing the ASL startup block {expected_marker}"
-    if len(blocks) > 1:
-        return (
-            f"carries {len(blocks)} ASL startup blocks; "
-            f"expected exactly one {expected_marker}"
-        )
-    found = blocks[0]
-    if found == expected_block:
-        if _card_text_outside_blocks(text):
-            return (
-                "carries ASL card text outside "
-                f"{expected_marker}; remove the unmanaged copy"
-            )
-        return None
-    if found.split("\n", 1)[0] == expected_marker:
-        return f"carries a modified ASL block body under {expected_marker}"
-    return f"carries a stale ASL block; expected {expected_marker}"
 
 
 def render_reference() -> str:

@@ -35,6 +35,7 @@ from agent_session_loop import (
     mailbox_models,
     mailbox_vocabulary,
     run_selection,
+    run_selection_mailbox,
 )
 from agent_session_loop.run_errors import RunError
 from tests.support import assert_no_runner_import
@@ -74,7 +75,7 @@ class RunSelectionBoundaryTests(unittest.TestCase):
             self.assertNotIn(writer, source, msg=writer)
 
     def test_the_event_append_arrives_as_a_callback(self) -> None:
-        source = Path(run_selection.__file__ or "").read_text(encoding="utf-8")
+        source = Path(run_selection_mailbox.__file__ or "").read_text(encoding="utf-8")
 
         # The receipt's ledger append is the module's own durable write; the
         # matching event append is the run's, and it arrives as a callable so
