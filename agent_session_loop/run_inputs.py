@@ -93,6 +93,7 @@ from . import (
     plans_session_ids,
     preflight_footprint,
     repository_intent,
+    repository_intent_candidates,
     repository_registration,
     run_flags,
     run_prompts,
@@ -545,15 +546,23 @@ def _task_packet_repository_intent_report(
     ``provenance_roots`` carries the declared source document forward. A turn
     quoting where the plan came from is not a turn that redirects anywhere.
     """
-    candidates = list(repository_intent.candidates_from_plan_document(prompt))
-    candidates.extend(repository_intent.candidates_from_task_packet(artifact_paths))
+    candidates = list(
+        repository_intent_candidates.candidates_from_plan_document(prompt)
+    )
+    candidates.extend(
+        repository_intent_candidates.candidates_from_task_packet(artifact_paths)
+    )
     for path in artifact_paths:
         try:
             text = path.read_text(encoding="utf-8")
         except OSError:
             continue
-        candidates.extend(repository_intent.candidates_from_plan_document(text))
-    candidates.extend(repository_intent.candidates_from_execution_roots([root]))
+        candidates.extend(
+            repository_intent_candidates.candidates_from_plan_document(text)
+        )
+    candidates.extend(
+        repository_intent_candidates.candidates_from_execution_roots([root])
+    )
     intent = repository_intent.resolve_intent(
         candidates,
         root=root,

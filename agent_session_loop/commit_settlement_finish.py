@@ -4,6 +4,7 @@
 """Terminal run settlement after all commit work is accounted for."""
 
 from . import commit_settlement_types as _types
+from . import run_agent_mux_notify
 
 globals().update(
     {name: value for name, value in vars(_types).items() if not name.startswith("__")}
@@ -43,6 +44,6 @@ def _finish_run(
     # emitting Finished here would release the daemon's run lease and
     # overwrite the paused attention icon with the finished state.
     if not payload.get("paused"):
-        run_persistence._notify_agent_mux_loop_finished(payload, persistence)
+        run_agent_mux_notify._notify_agent_mux_loop_finished(payload, persistence)
     if progress is not None:
         progress.run_finished(payload)

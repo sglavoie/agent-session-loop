@@ -23,6 +23,8 @@ from . import (
     retro,
     retro_decisions,
     retro_match,
+    retro_models,
+    retro_patterns,
 )
 from .cli_defaults import program_name
 from .cli_parser_support import POSITIVE_INTEGER, flag_refusal
@@ -40,7 +42,7 @@ def _fail(args: argparse.Namespace, command: str, reason: str, error: str) -> in
 
 
 def _since_days(args: argparse.Namespace) -> int:
-    value = getattr(args, "since_days", retro.DEFAULT_SINCE_DAYS)
+    value = getattr(args, "since_days", retro_models.DEFAULT_SINCE_DAYS)
     if value <= 0:
         raise ValueError(flag_refusal("--since-days", POSITIVE_INTEGER, value))
     return int(value)
@@ -48,7 +50,7 @@ def _since_days(args: argparse.Namespace) -> int:
 
 def _collect(
     args: argparse.Namespace, command: str
-) -> tuple[retro.RetroReport, dict[str, retro_decisions.Decision]] | int:
+) -> tuple[retro_models.RetroReport, dict[str, retro_decisions.Decision]] | int:
     try:
         since_days = _since_days(args)
     except ValueError as error:
@@ -86,7 +88,7 @@ def retro_from_args(args: argparse.Namespace) -> int:
     include_all = bool(getattr(args, "all", False))
     family = getattr(args, "family", None)
     shown: list[dict[str, Any]] = []
-    hidden = {retro.STATUS_SETTLED: 0, retro_decisions.DECISION_DISMISSED: 0}
+    hidden = {retro_models.STATUS_SETTLED: 0, retro_decisions.DECISION_DISMISSED: 0}
     for pattern in report.patterns:
         if family and pattern["family"] != family:
             continue
@@ -95,8 +97,8 @@ def retro_from_args(args: argparse.Namespace) -> int:
             if decorated["decision"] == retro_decisions.DECISION_DISMISSED:
                 hidden[retro_decisions.DECISION_DISMISSED] += 1
                 continue
-            if pattern["status"] == retro.STATUS_SETTLED:
-                hidden[retro.STATUS_SETTLED] += 1
+            if pattern["status"] == retro_models.STATUS_SETTLED:
+                hidden[retro_models.STATUS_SETTLED] += 1
                 continue
         shown.append(decorated)
 
@@ -139,7 +141,7 @@ def _print_pattern(pattern: dict[str, Any]) -> None:
         retro_decisions.DECISION_ACCEPTED: "ACCEPTED",
         retro_decisions.DECISION_DISMISSED: "DISMISSED",
     }.get(decision or "", "CANDIDATE")
-    if pattern["status"] == retro.STATUS_SETTLED:
+    if pattern["status"] == retro_models.STATUS_SETTLED:
         marker += ", settled"
     print()
     print(f"[{marker}] {pattern['id']}  {pattern['title']}")
@@ -162,15 +164,15 @@ def _print_pattern(pattern: dict[str, Any]) -> None:
 
 def _evidence_line(pattern: dict[str, Any]) -> str:
     evidence = pattern["evidence"]
-    if pattern["family"] == retro.FAMILY_CHECK:
+    if pattern["family"] == retro_models.FAMILY_CHECK:
         parts = [
             f"failed {evidence['failures']}/{evidence['runs']} runs "
             f"across {evidence['plans']} plan(s)"
         ]
         if evidence.get("median_seconds") is not None:
             parts.append(
-                f"median {retro._minutes(evidence['median_seconds'])}, "
-                f"p90 {retro._minutes(evidence['p90_seconds'])}"
+                f"median {retro_patterns._minutes(evidence['median_seconds'])}, "
+                f"p90 {retro_patterns._minutes(evidence['p90_seconds'])}"
             )
         if evidence.get("timeouts"):
             parts.append(f"{evidence['timeouts']} timeout(s)")

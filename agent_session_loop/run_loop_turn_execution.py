@@ -13,7 +13,7 @@ from . import (
     mailbox_waits,
     plans_handoff,
     plans_payloads,
-    redirect_continuation,
+    redirect_continuation_models,
     review,
     run_commit_invocation,
     run_persistence,
@@ -191,7 +191,7 @@ def _execute_turn(frame: RunFrame) -> RunResult | LoopSignal | None:
         # turn that only ever refused corrections records them too --
         # an operator whose correction arrived a moment too late is
         # owed the evidence of where it went.
-        frame.turn_payload[redirect_continuation.TURN_PAYLOAD_KEY] = (
+        frame.turn_payload[redirect_continuation_models.TURN_PAYLOAD_KEY] = (
             frame.turn_redirect.to_payload()
         )
     # The turn enters run state as executed-but-unaccepted. Every guard

@@ -70,7 +70,14 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from . import preflight_footprint, repository_intent, run_inputs, state, workspaces
+from . import (
+    preflight_footprint,
+    repository_intent,
+    repository_intent_candidates,
+    run_inputs,
+    state,
+    workspaces,
+)
 
 #: A file larger than this is digested by size and mtime rather than by
 #: content. The cap keeps the guard's cost bounded on a turn that names a
@@ -359,7 +366,9 @@ def _external_write_evidence(
             # Unreadable artifacts name nothing. The turn is still judged on
             # every artifact that can be read.
             continue
-        candidates.extend(repository_intent.candidates_from_plan_document(text))
+        candidates.extend(
+            repository_intent_candidates.candidates_from_plan_document(text)
+        )
     intent = repository_intent.resolve_intent(
         candidates,
         root=root,

@@ -315,8 +315,8 @@ class RunLoopBoundaryTests(RedirectAckTestCase):
         *,
         session_id: str = SESSION_ID,
         operation_ids: tuple[str, ...] = (),
-    ) -> redirect_continuation.PendingRedirect:
-        return redirect_continuation.PendingRedirect(
+    ) -> redirect_continuation_models.PendingRedirect:
+        return redirect_continuation_models.PendingRedirect(
             session_id=session_id,
             harness="claude",
             conversation_id="conv-1",
@@ -330,7 +330,7 @@ class RunLoopBoundaryTests(RedirectAckTestCase):
     def carried(
         self,
         *,
-        pending: redirect_continuation.PendingRedirect | None,
+        pending: redirect_continuation_models.PendingRedirect | None,
         session_id: str = SESSION_ID,
         turn_index: int = 2,
     ) -> redirect_ack_carry.CarriedCorrections | None:

@@ -45,6 +45,7 @@ from unittest import mock
 from agent_session_loop import (
     clock,
     redirect_continuation,
+    redirect_continuation_models,
     redirect_control,
     redirect_store_models,
     redirect_store_requests,
@@ -104,7 +105,7 @@ class SerializationTests(JournalTestCase):
             [
                 {
                     "operation_id": "op-1",
-                    "reason": redirect_continuation.REFUSE_TURN_SETTLED,
+                    "reason": redirect_continuation_models.REFUSE_TURN_SETTLED,
                 }
             ],
             payload["refused"],
@@ -201,7 +202,7 @@ class SerializationTests(JournalTestCase):
             [
                 {
                     "operation_id": "op-1",
-                    "reason": redirect_continuation.REFUSE_WORKER_UNBOUND,
+                    "reason": redirect_continuation_models.REFUSE_WORKER_UNBOUND,
                 }
             ],
             turn_redirect.to_payload()["refused"],
@@ -229,7 +230,7 @@ class SerializationTests(JournalTestCase):
             [
                 {
                     "operation_id": None,
-                    "reason": redirect_continuation.REFUSE_CHANNEL_UNREADABLE,
+                    "reason": redirect_continuation_models.REFUSE_CHANNEL_UNREADABLE,
                 }
             ],
             turn_redirect.to_payload()["refused"],

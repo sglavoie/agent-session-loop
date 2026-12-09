@@ -15,7 +15,7 @@ Three payloads live at this boundary:
 * :func:`_initial_payload` builds the run's state document. It is called once,
   under the run's lock, before any turn executes.
 * :func:`_run_config_payload` builds the ``run_config`` block nested inside it —
-  a snapshot of the resolved run flags, keyed by ``run_flags.RUN_FLAG_SPEC``
+  a snapshot of the resolved run flags, keyed by ``run_flag_spec.RUN_FLAG_SPEC``
   dest so a resume can seed an ``argparse.Namespace`` by attribute name with no
   translation table in between.
 * :func:`_dry_run_payload` builds the ``planned`` block for ``--dry-run``: the

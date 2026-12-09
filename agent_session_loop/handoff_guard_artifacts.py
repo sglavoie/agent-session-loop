@@ -16,7 +16,7 @@ from . import (
     plans_payloads,
     plans_session_ids,
     plans_snapshot,
-    redirect_continuation,
+    redirect_continuation_models,
     run_persistence,
     run_termination,
     turn_execution_commit,
@@ -43,7 +43,7 @@ def _terminating_result_disposition(
     """
     if result.interrupted:
         return "interrupted"
-    if redirect_continuation.turn_was_redirected(turn_payload):
+    if redirect_continuation_models.turn_was_redirected(turn_payload):
         # Ahead of every result flag but the operator's own Ctrl-C, and decided
         # from the acceptance rather than from the exit. A redirect arms the
         # same abort signal an `abort-turn` does, so `aborted` and a 137 exit
@@ -51,7 +51,7 @@ def _terminating_result_disposition(
         # sets no flag at all while still owing the operator the attempt their
         # correction was promised. The acceptance is the only fact that
         # separates the three, which is why it is what this reads.
-        return redirect_continuation.DISPOSITION_REDIRECTED
+        return redirect_continuation_models.DISPOSITION_REDIRECTED
     if result.timed_out:
         return "timeout"
     if result.aborted:

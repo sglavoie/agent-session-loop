@@ -46,7 +46,7 @@ from agent_session_loop import (
     plans_models,
     plans_snapshot,
     run_entry_resume,
-    run_flags,
+    run_flag_spec,
     run_payloads,
     run_selection,
     runner,
@@ -353,7 +353,7 @@ class ResumeConfigContractTests(unittest.TestCase):
         # The overlay is derived from `RUN_FLAG_SPEC`, so a new ordinary run
         # flag joins it automatically -- which is exactly why the containment
         # above has to be asserted rather than reviewed.
-        spec_dests = {flag.dest for flag in run_flags.RUN_FLAG_SPEC}
+        spec_dests = {flag.dest for flag in run_flag_spec.RUN_FLAG_SPEC}
         self.assertTrue(set(run_entry_resume._RESUME_OVERLAY_DESTS) <= spec_dests)
 
     def test_the_block_carries_two_keys_that_are_not_flag_dests(self) -> None:
@@ -361,7 +361,9 @@ class ResumeConfigContractTests(unittest.TestCase):
         # and `repair_commit_mode` is a resolved constant rather than a flag;
         # both are read by name elsewhere, so neither is dead weight.
         config = self._config()
-        extra = sorted(set(config) - {flag.dest for flag in run_flags.RUN_FLAG_SPEC})
+        extra = sorted(
+            set(config) - {flag.dest for flag in run_flag_spec.RUN_FLAG_SPEC}
+        )
         self.assertEqual(["repair_commit_mode", "state_dir_override"], extra)
 
     def test_the_one_use_fresh_conversation_authorization_is_not_persisted(

@@ -83,7 +83,7 @@ and an installed ASL need not ship its test fixtures at all — so a corpus edit
 that moves the identity must move that constant too. The suite fails until it
 does, so a stale pin cannot ship.
 
-`tests/test_asl_agent_mux_contract.py` runs the whole corpus: every schema lints
+`tests/test_asl_agent_mux_contract.py`, `tests/test_asl_agent_mux_contract_lint.py` and `tests/test_asl_agent_mux_contract_validation.py` run the whole corpus: every schema lints
 clean, every valid fixture is accepted, every invalid fixture is rejected for
 the exact reason and pointer it declares, every file is byte-identical to its
 canonical rendering, and the manifest matches the corpus it describes.

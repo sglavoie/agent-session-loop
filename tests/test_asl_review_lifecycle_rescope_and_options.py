@@ -16,8 +16,8 @@ from agent_session_loop import (
     review,
     review_continuation,
     review_delta,
-    review_session_body,
     review_session_contract,
+    review_session_files,
 )
 from tests.review_lifecycle_base import RunReviewHarnessLifecycleBase
 from tests.support import (
@@ -68,7 +68,7 @@ class RunReviewRescopeAndOptionTests(RunReviewHarnessLifecycleBase):
             cwd=self.repo_root,
         )
         self.assertIsNone(fallback_reason)
-        review_session, created = review_session_body.ensure_generated_review_session(
+        review_session, created = review_session_files.ensure_generated_review_session(
             self.plan_dir, review_harness="claude", delta=delta
         )
         self.assertTrue(created)

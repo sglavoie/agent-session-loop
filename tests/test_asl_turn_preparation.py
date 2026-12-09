@@ -297,7 +297,7 @@ class ReviewPreparationTests(PreparationTestCase):
                 return_value="# refreshed\n",
             ),
             mock.patch.object(
-                turn_preparation.review_delta,
+                turn_preparation.review_delta_refresh,
                 "_refresh_pending_review_scope",
                 return_value=False,
             ),
@@ -334,7 +334,7 @@ class ReviewPreparationTests(PreparationTestCase):
         original = session.path.read_text(encoding="utf-8")
         with (
             mock.patch.object(
-                turn_preparation.review_delta,
+                turn_preparation.review_delta_refresh,
                 "_refresh_pending_review_scope",
                 return_value=False,
             ),

@@ -11,7 +11,7 @@ because they exercise the run rather than the seam:
 * it opens no file of its own — every durable record it owns is written through
   the ``_RunPersistence`` handle the caller supplied, under that handle's lock,
   and a second write path here would be a write outside the run's only mutex;
-* verification announces through ``run_persistence._notify_agent_mux_loop``
+* verification announces through ``run_agent_mux_notify._notify_agent_mux_loop``
   looked up per call rather than bound at definition, so a patched loop
   notifier is still the one reached;
 * finalization publishes no notification at all, so its audience is exactly the
@@ -46,6 +46,7 @@ from agent_session_loop import (
     live_verification_finalization,
     live_verification_run,
     live_verification_state,
+    run_agent_mux_notify,
     run_persistence,
     run_reporting,
     runner,
@@ -71,7 +72,7 @@ DURABLE_WRITE_METHODS = ("append_event", "write_state")
 
 
 class _RecordingNotifier:
-    """A stand-in for ``run_persistence._notify_agent_mux_loop`` that records."""
+    """A stand-in for ``run_agent_mux_notify._notify_agent_mux_loop`` that records."""
 
     def __init__(self) -> None:
         self.calls: list[tuple[str, dict[str, Any]]] = []
@@ -203,7 +204,9 @@ class AgentMuxSeamTests(_LiveRecordCase):
         notifier = _RecordingNotifier()
 
         live = self._verification()
-        with mock.patch.object(run_persistence, "_notify_agent_mux_loop", notifier):
+        with mock.patch.object(
+            run_agent_mux_notify, "_notify_agent_mux_loop", notifier
+        ):
             live.start()
             live.finish(passed=True, passed_count=1, reason="ok")
 
@@ -239,7 +242,7 @@ class AgentMuxSeamTests(_LiveRecordCase):
             seen.append(event_name)
 
         phase = self._finalization()
-        with mock.patch.object(run_persistence, "_notify_agent_mux_loop", record):
+        with mock.patch.object(run_agent_mux_notify, "_notify_agent_mux_loop", record):
             phase.start()
             phase.finish()
 
@@ -261,7 +264,9 @@ class HeartbeatOrderingTests(_LiveRecordCase):
     ) -> None:
         notifier = _RecordingNotifier()
         live = self._verification()
-        with mock.patch.object(run_persistence, "_notify_agent_mux_loop", notifier):
+        with mock.patch.object(
+            run_agent_mux_notify, "_notify_agent_mux_loop", notifier
+        ):
             live.start()
             live.check_started(
                 check_index=0, name="suite", kind="command", argv=("just",), cwd=None
@@ -288,7 +293,7 @@ class HeartbeatOrderingTests(_LiveRecordCase):
             thread_at_notify.append(live._thread)
 
         live = self._verification()
-        with mock.patch.object(run_persistence, "_notify_agent_mux_loop", notify):
+        with mock.patch.object(run_agent_mux_notify, "_notify_agent_mux_loop", notify):
             live.start()
             live.finish(passed=True, passed_count=1, reason="ok")
 

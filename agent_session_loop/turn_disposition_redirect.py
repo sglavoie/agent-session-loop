@@ -14,6 +14,7 @@ from . import (
     plans_models,
     plans_payloads,
     redirect_continuation,
+    redirect_continuation_models,
     redirect_control,
     run_control,
     run_termination,
@@ -46,7 +47,7 @@ def _record_redirect_continuation(
     ctx: turn_disposition_models.RunContext,
     *,
     redirect: redirect_continuation.TurnRedirect,
-    pending: redirect_continuation.PendingRedirect,
+    pending: redirect_continuation_models.PendingRedirect,
     session_id: str,
     turn_index: int,
     turn_payload: dict[str, Any],
@@ -68,7 +69,9 @@ def _record_redirect_continuation(
         **(detail or {}),
     }
     with ctx.persistence.lock:
-        turn_payload[redirect_continuation.TURN_PAYLOAD_KEY] = redirect.to_payload()
+        turn_payload[redirect_continuation_models.TURN_PAYLOAD_KEY] = (
+            redirect.to_payload()
+        )
         turn_payload["redirect_continuation"] = continuation_record
         durability.write_json_file(paths["result"], turn_payload, durable=True)
         ctx.persistence.append_event(
@@ -100,7 +103,7 @@ def settle_redirected_turn(
     turn_payload: dict[str, Any],
     paths: dict[str, Path],
     session_details: dict[str, Any],
-    pending: redirect_continuation.PendingRedirect | None,
+    pending: redirect_continuation_models.PendingRedirect | None,
 ) -> turn_disposition_models.RedirectContinuation | None:
     """Turn an accepted correction into the next attempt of the same session.
 
@@ -125,7 +128,7 @@ def settle_redirected_turn(
     branch never settles a turn, and the pause it can take is non-recoverable,
     which is what the automatic paused-work commit is gated on.
     """
-    carried = redirect_continuation.PendingRedirect.after_turn(
+    carried = redirect_continuation_models.PendingRedirect.after_turn(
         redirect.accepted,
         session_id=session_id,
         harness=harness,

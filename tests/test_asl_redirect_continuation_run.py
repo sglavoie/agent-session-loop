@@ -12,7 +12,7 @@ from agent_session_loop import (
     events,
     harnesses,
     redirect_ack_attempt,
-    redirect_continuation,
+    redirect_continuation_models,
     redirect_recovery,
     redirect_store_delivery,
     redirect_store_journal,
@@ -112,10 +112,10 @@ class RedirectedRunTests(_RedirectedRun):
             [SESSION_ID, SESSION_ID], [str(turn["session"]) for turn in turns]
         )
         self.assertTrue(
-            redirect_continuation.turn_was_redirected(turns[0]),
+            redirect_continuation_models.turn_was_redirected(turns[0]),
             turns[0].get("redirect"),
         )
-        self.assertFalse(redirect_continuation.turn_was_redirected(turns[1]))
+        self.assertFalse(redirect_continuation_models.turn_was_redirected(turns[1]))
 
     def test_the_redirected_turn_spends_no_failure_budget(self) -> None:
         self.run_loop_once()

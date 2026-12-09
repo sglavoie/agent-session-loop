@@ -1,4 +1,5 @@
 # ruff: noqa: F403, F405
+from . import repository_intent_candidates
 from .repository_registration_models import *
 from .repository_registration_models import _contracts, _SessionSource
 from .repository_registration_rendering import (
@@ -160,10 +161,14 @@ def _source_candidates(
     for session in sessions:
         if session.contract is not None:
             candidates.extend(
-                repository_intent.candidates_from_checks(session.contract.verify.checks)
+                repository_intent_candidates.candidates_from_checks(
+                    session.contract.verify.checks
+                )
             )
-    candidates.extend(repository_intent.candidates_from_text(text))
-    candidates.extend(repository_intent.candidates_from_execution_roots([bound_root]))
+    candidates.extend(repository_intent_candidates.candidates_from_text(text))
+    candidates.extend(
+        repository_intent_candidates.candidates_from_execution_roots([bound_root])
+    )
     return candidates
 
 

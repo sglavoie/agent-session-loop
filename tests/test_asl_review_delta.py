@@ -35,6 +35,8 @@ from pathlib import Path
 from agent_session_loop import (
     handoff_guards,
     review_delta,
+    review_delta_refresh,
+    review_delta_registered,
     runner,
 )
 from tests.support import (
@@ -59,16 +61,23 @@ MOVED_SYMBOLS = (
     "_refresh_pending_review_scope",
 )
 
+#: The modules the boundary now spans; the owner of each moved symbol.
+BOUNDARY_MODULES = (review_delta, review_delta_registered, review_delta_refresh)
+
 
 class ReviewDeltaBoundaryTests(unittest.TestCase):
     """The structural contract of the boundary itself."""
 
     @property
     def source(self) -> str:
-        return Path(review_delta.__file__ or "").read_text(encoding="utf-8")
+        return "".join(
+            Path(module.__file__ or "").read_text(encoding="utf-8")
+            for module in BOUNDARY_MODULES
+        )
 
     def test_the_module_does_not_import_the_runner(self) -> None:
-        assert_no_runner_import(self, review_delta)
+        for module in BOUNDARY_MODULES:
+            assert_no_runner_import(self, module)
 
     def test_the_only_file_it_writes_is_the_pending_review_session(self) -> None:
         # Scoping is a read-heavy boundary with exactly one durable rewrite:
@@ -97,7 +106,7 @@ class ReviewDeltaBoundaryTests(unittest.TestCase):
         for name in MOVED_SYMBOLS:
             with self.subTest(name=name):
                 self.assertFalse(hasattr(runner, name))
-                self.assertTrue(hasattr(review_delta, name))
+                self.assertTrue(any(hasattr(m, name) for m in BOUNDARY_MODULES))
 
     def test_the_runner_verdict_reader_still_satisfies_the_seam(self) -> None:
         """``ReviewVerdictReader`` is structural, so drift here is silent.

@@ -15,7 +15,7 @@ from agent_session_loop import (
     agent_mux_delivery,
     config,
     plans_files,
-    run_persistence,
+    run_agent_mux_notify,
     turn_execution_protocols,
 )
 from tests.harness_integration_base import FakeHarnessIntegrationBase
@@ -80,7 +80,7 @@ class AgentMuxNotificationTests(FakeHarnessIntegrationBase):
 
         with (
             mock.patch.object(
-                run_persistence,
+                run_agent_mux_notify,
                 "_notify_agent_mux_loop_started",
                 side_effect=notify_started,
             ),
@@ -90,7 +90,7 @@ class AgentMuxNotificationTests(FakeHarnessIntegrationBase):
                 side_effect=notify_turn_started,
             ),
             mock.patch.object(
-                run_persistence,
+                run_agent_mux_notify,
                 "_notify_agent_mux_loop_finished",
                 side_effect=notify_finished,
             ),
@@ -262,7 +262,7 @@ class AgentMuxNotificationTests(FakeHarnessIntegrationBase):
             persistence: object = None,
         ) -> None:
             hook_payloads.append(
-                run_persistence._agent_mux_loop_payload(
+                run_agent_mux_notify._agent_mux_loop_payload(
                     payload,
                     reason=agent_mux_delivery.TURN_START_REASON,
                     active_turn=active_turn,
@@ -274,7 +274,7 @@ class AgentMuxNotificationTests(FakeHarnessIntegrationBase):
             persistence: object = None,
         ) -> None:
             finish_payloads.append(
-                run_persistence._agent_mux_loop_payload(
+                run_agent_mux_notify._agent_mux_loop_payload(
                     payload,
                     reason=agent_mux_delivery.FINISH_REASON,
                 )
@@ -287,7 +287,7 @@ class AgentMuxNotificationTests(FakeHarnessIntegrationBase):
                 side_effect=notify_turn_started,
             ),
             mock.patch.object(
-                run_persistence,
+                run_agent_mux_notify,
                 "_notify_agent_mux_loop_finished",
                 side_effect=notify_finished,
             ),

@@ -10,7 +10,7 @@ from agent_session_loop import (
     review_continuation,
     review_delta,
     review_repair,
-    review_session_body,
+    review_session_files,
 )
 from tests.review_cycle_support import RepairCycleFixtures
 from tests.support import (
@@ -156,8 +156,10 @@ class ReviewCycleReopenTests(RepairCycleFixtures, unittest.TestCase):
         # Model a completed findings rereview whose review_cycle event was
         # lost. Its corrected artifact is then materialized successfully,
         # leaving the latest durable cycle attached to the older review 2.
-        eventless_review, created = review_session_body.ensure_generated_review_session(
-            self.plan_dir, review_harness="claude"
+        eventless_review, created = (
+            review_session_files.ensure_generated_review_session(
+                self.plan_dir, review_harness="claude"
+            )
         )
         self.assertTrue(created)
         self.assertEqual("3", eventless_review.id)

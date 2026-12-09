@@ -13,6 +13,7 @@ from . import (
     cli_trace_notes,
     harnesses,
     repository_intent,
+    repository_intent_candidates,
     responses,
 )
 from .authoring_lint import (
@@ -170,7 +171,7 @@ def check_from_args(args: Any) -> int:
     # contract-aware write path, which also sees the contracts file.
     registry_required = False
     if check_cwd is not None and result.registry is None:
-        intent = repository_intent.plan_intent(
+        intent = repository_intent_candidates.plan_intent(
             text,
             root=check_cwd,
             provenance_roots=repository_intent.provenance_exempt_roots(source_path),
@@ -357,7 +358,7 @@ def split_from_args(args: Any) -> int:
         # contract target routinely does not exist yet, so this verdict can be
         # conclusive where `--check` was not. It runs before the output
         # directory is resolved, so a refusal leaves nothing behind.
-        intent = repository_intent.plan_intent(
+        intent = repository_intent_candidates.plan_intent(
             plan_text,
             root=split_cwd,
             contracts_by_id=contracts_by_id,

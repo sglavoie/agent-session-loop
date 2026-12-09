@@ -22,8 +22,8 @@ from agent_session_loop import (
     plans_readiness,
     plans_session_ids,
     review,
-    review_session_body,
     review_session_contract,
+    review_session_files,
 )
 from tests.support import (
     REPO_ROOT,
@@ -146,7 +146,7 @@ class RunReviewHarnessLifecycleBase(unittest.TestCase):
         return json.dumps({"version": 2, "outcome": "all-clear", "findings": []})
 
     def _write_pending_review_session(self) -> plans_models.SessionFile:
-        return review_session_body.ensure_generated_review_session(
+        return review_session_files.ensure_generated_review_session(
             self.plan_dir, review_harness="claude"
         )[0]
 

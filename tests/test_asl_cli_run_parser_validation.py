@@ -13,7 +13,7 @@ from agent_session_loop import (
     cli,
     harnesses,
     review_guard,
-    run_flags,
+    run_flag_spec,
     run_inputs,
     runner,
 )
@@ -41,7 +41,8 @@ class RunParserValidationTests(unittest.TestCase):
             if action.dest not in ("help", "handler")
         }
         expected = {
-            (tuple(flag.option_strings), flag.dest) for flag in run_flags.RUN_FLAG_SPEC
+            (tuple(flag.option_strings), flag.dest)
+            for flag in run_flag_spec.RUN_FLAG_SPEC
         }
 
         self.assertEqual(expected, real)

@@ -30,6 +30,7 @@ from agent_session_loop import (
     process_tree,
     redirect_admission,
     redirect_continuation,
+    redirect_continuation_models,
     redirect_control,
     redirect_recovery,
     redirect_store_journal,
@@ -241,8 +242,8 @@ def _accepted(
     turn_index: int = 1,
     feedback_bytes: int = 12,
     digest: str = "d",
-) -> redirect_continuation.AcceptedRedirect:
-    return redirect_continuation.AcceptedRedirect(
+) -> redirect_continuation_models.AcceptedRedirect:
+    return redirect_continuation_models.AcceptedRedirect(
         operation_id=operation_id,
         target=target(turn_index),
         accepted_at=clock.utc_iso_now(),

@@ -18,6 +18,7 @@ from agent_session_loop import (
     plans_models,
     plans_snapshot,
     redirect_continuation,
+    redirect_continuation_models,
     redirect_control,
     run_loop_control_redirects,
     run_termination,
@@ -84,9 +85,9 @@ class SettleRedirectedTurnTests(JournalTestCase):
         *,
         after: plans_models.PlanSnapshot | None | object = UNCHANGED,
         redirect: redirect_continuation.TurnRedirect | None = None,
-        pending: redirect_continuation.PendingRedirect | None = None,
+        pending: redirect_continuation_models.PendingRedirect | None = None,
         returncode: int = 137,
-    ) -> redirect_continuation.PendingRedirect | Any:
+    ) -> redirect_continuation_models.PendingRedirect | Any:
         return turn_dispositions.settle_redirected_turn(
             self.ctx,
             self.listener,
@@ -274,9 +275,9 @@ class SettleRedirectedTurnTests(JournalTestCase):
         )
 
     def test_a_second_correction_rides_the_lineage_of_the_first(self) -> None:
-        first = redirect_continuation.PendingRedirect.after_turn(
+        first = redirect_continuation_models.PendingRedirect.after_turn(
             (
-                redirect_continuation.AcceptedRedirect(
+                redirect_continuation_models.AcceptedRedirect(
                     operation_id="op-0",
                     target=target(),
                     accepted_at=clock.utc_iso_now(),
@@ -307,8 +308,8 @@ class RedirectedHarnessTests(unittest.TestCase):
 
     def pending(
         self, *, harness: str | None = "codex", session_id: str = SESSION_ID
-    ) -> redirect_continuation.PendingRedirect:
-        return redirect_continuation.PendingRedirect(
+    ) -> redirect_continuation_models.PendingRedirect:
+        return redirect_continuation_models.PendingRedirect(
             session_id=session_id,
             harness=harness,
             conversation_id="conv-1",
@@ -321,7 +322,7 @@ class RedirectedHarnessTests(unittest.TestCase):
 
     def choose(
         self,
-        pending: redirect_continuation.PendingRedirect | None,
+        pending: redirect_continuation_models.PendingRedirect | None,
         *,
         selected: str = "claude",
         session_id: str = SESSION_ID,

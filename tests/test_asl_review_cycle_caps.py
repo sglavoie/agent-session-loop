@@ -8,7 +8,7 @@ from agent_session_loop import (
     recovery_card_build,
     review,
     review_continuation,
-    review_session_body,
+    review_session_files,
     review_transitions,
 )
 from tests.review_cycle_support import RepairCycleFixtures
@@ -52,7 +52,7 @@ class ReviewCycleCapTests(RepairCycleFixtures, unittest.TestCase):
             ),
             encoding="utf-8",
         )
-        rereview, created = review_session_body.ensure_generated_review_session(
+        rereview, created = review_session_files.ensure_generated_review_session(
             self.plan_dir, review_harness="claude"
         )
         self.assertTrue(created)

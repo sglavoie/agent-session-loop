@@ -20,8 +20,10 @@ from . import (
     readiness_gate_reopen,
     repository_evidence,
     review_delta,
+    review_delta_registered,
     review_session_body,
     review_session_contract,
+    review_session_files,
     workspace_evidence,
 )
 from .run_completion_support import mark_plan_running
@@ -104,7 +106,7 @@ def append_review_session(
             )
             return CompletionOutcome.stop(snapshot)
         review_scope_delta, review_scope_fallback = (
-            review_delta._compute_registered_review_delta_context(
+            review_delta_registered._compute_registered_review_delta_context(
                 event_path=ctx.event_path,
                 plan_dir=snapshot.plan_dir,
                 workspace=review_workspace,
@@ -120,7 +122,7 @@ def append_review_session(
     )
     try:
         review_file, review_created = (
-            review_session_body.ensure_generated_review_session(
+            review_session_files.ensure_generated_review_session(
                 snapshot.plan_dir,
                 review_harness=args.review_harness,
                 delta=review_scope_delta,

@@ -32,6 +32,7 @@ from agent_session_loop import (
     plans_session_ids,
     review,
     review_session_body,
+    review_session_files,
     workspaces,
 )
 from tests.support import assert_no_runner_import
@@ -44,11 +45,12 @@ class ReviewSessionBodyBoundaryTests(unittest.TestCase):
 
     def test_review_session_body_does_not_import_the_runner(self) -> None:
         assert_no_runner_import(self, review_session_body)
+        assert_no_runner_import(self, review_session_files)
 
     def test_the_only_durable_write_is_the_review_session_publication(
         self,
     ) -> None:
-        source = Path(review_session_body.__file__).read_text(encoding="utf-8")
+        source = Path(review_session_files.__file__).read_text(encoding="utf-8")
 
         # Unlike the contract, prompt, and packet modules, this one does write:
         # a review session that is not on disk is not a session the loop can
@@ -77,7 +79,7 @@ class ReviewSessionBodyBoundaryTests(unittest.TestCase):
                 encoding="utf-8",
             )
 
-            created, appended = review_session_body.ensure_generated_review_session(
+            created, appended = review_session_files.ensure_generated_review_session(
                 plan_dir, review_harness="claude"
             )
 
@@ -98,7 +100,7 @@ class ReviewSessionBodyBoundaryTests(unittest.TestCase):
                 "# Plan\n\n**Sessions**: 1\n", encoding="utf-8"
             )
 
-            review_session_body.ensure_generated_review_session(
+            review_session_files.ensure_generated_review_session(
                 plan_dir, review_harness="claude"
             )
 
@@ -114,13 +116,13 @@ class ReviewSessionBodyBoundaryTests(unittest.TestCase):
                 "# Session 1\n\n- **Status**: complete\n", encoding="utf-8"
             )
 
-            first, created = review_session_body.ensure_generated_review_session(
+            first, created = review_session_files.ensure_generated_review_session(
                 plan_dir, review_harness="claude"
             )
             self.assertTrue(created)
             body = first.path.read_text(encoding="utf-8")
 
-            second, recreated = review_session_body.ensure_generated_review_session(
+            second, recreated = review_session_files.ensure_generated_review_session(
                 plan_dir,
                 review_harness="claude",
                 delta={"mode": review_session_body.REVIEW_SCOPE_DELTA},

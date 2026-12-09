@@ -37,7 +37,7 @@ copy at `internal/aslcontract/corpus/` and validates the same documents in
 Go with unknown fields rejected. Both sides recompute the corpus digest, so
 a one-sided edit fails on whichever side drifted instead of surfacing as a
 runtime mismatch against an installed pair.
-`tests/test_asl_bridge_fixtures.py` additionally validates what
+`tests/test_asl_bridge_fixtures*.py` additionally validates what
 the `agent_session_loop.bridge_*` modules actually produce — its hello, its snapshot, its
 handshake, and both new refusals — against those schemas, which is what
 keeps the corpus from becoming a self-consistent fiction. The change
@@ -301,7 +301,7 @@ the drain returns as soon as it observes the settled turn, so the request stays
 that no longer exists.
 
 The bridge's cross-language contract is checked from both sides.
-`tests/test_asl_bridge_fixtures.py` runs in `just test-fast` and verifies that
+`tests/test_asl_bridge_fixtures*.py` run in `just test-fast` and verify that
 `tests/fixtures/agent_mux_contract/` still describes what
 the `agent_session_loop.bridge_*` modules produce and that the manifest digests match the
 files beside them. The other half runs in the client repository: after copying

@@ -18,6 +18,7 @@ from agent_session_loop import (
     review,
     review_session_body,
     review_session_contract,
+    review_session_files,
     verification_run,
 )
 from tests.support import (
@@ -283,7 +284,7 @@ class ReviewSessionHelperTests(unittest.TestCase):
             write_plan(plan_dir, ("pending", "complete"))
 
             self.assertIsNone(
-                review_session_body.find_pending_generated_review_session(plan_dir)
+                review_session_files.find_pending_generated_review_session(plan_dir)
             )
 
     def test_find_pending_generated_review_session_returns_pending_marked_session(
@@ -303,7 +304,7 @@ class ReviewSessionHelperTests(unittest.TestCase):
                 encoding="utf-8",
             )
 
-            found = review_session_body.find_pending_generated_review_session(plan_dir)
+            found = review_session_files.find_pending_generated_review_session(plan_dir)
 
             self.assertIsNotNone(found)
             self.assertEqual(review_id, found.session_id)
@@ -325,7 +326,7 @@ class ReviewSessionHelperTests(unittest.TestCase):
             review_path.write_text(body, encoding="utf-8")
 
             self.assertIsNone(
-                review_session_body.find_pending_generated_review_session(plan_dir)
+                review_session_files.find_pending_generated_review_session(plan_dir)
             )
 
     def test_ensure_generated_review_session_creates_new_when_absent(self) -> None:
@@ -333,8 +334,10 @@ class ReviewSessionHelperTests(unittest.TestCase):
             plan_dir = Path(tmp)
             write_plan(plan_dir, ("complete", "pending"))
 
-            session_file, created = review_session_body.ensure_generated_review_session(
-                plan_dir, review_harness="claude"
+            session_file, created = (
+                review_session_files.ensure_generated_review_session(
+                    plan_dir, review_harness="claude"
+                )
             )
 
             self.assertTrue(created)
@@ -357,12 +360,12 @@ class ReviewSessionHelperTests(unittest.TestCase):
             write_plan(plan_dir, ("complete",))
 
             first_file, first_created = (
-                review_session_body.ensure_generated_review_session(
+                review_session_files.ensure_generated_review_session(
                     plan_dir, review_harness="claude"
                 )
             )
             second_file, second_created = (
-                review_session_body.ensure_generated_review_session(
+                review_session_files.ensure_generated_review_session(
                     plan_dir, review_harness="claude"
                 )
             )
@@ -378,7 +381,7 @@ class ReviewSessionHelperTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             plan_dir = Path(tmp)
             write_plan(plan_dir, ("complete",))
-            first_file, _ = review_session_body.ensure_generated_review_session(
+            first_file, _ = review_session_files.ensure_generated_review_session(
                 plan_dir, review_harness="claude"
             )
             completed_body = first_file.path.read_text(encoding="utf-8").replace(
@@ -386,7 +389,7 @@ class ReviewSessionHelperTests(unittest.TestCase):
             )
             first_file.path.write_text(completed_body, encoding="utf-8")
 
-            second_file, created = review_session_body.ensure_generated_review_session(
+            second_file, created = review_session_files.ensure_generated_review_session(
                 plan_dir, review_harness="claude"
             )
 
@@ -404,7 +407,7 @@ class ReviewSessionHelperTests(unittest.TestCase):
             plan_dir = Path(tmp)
             write_plan(plan_dir, ("complete",))
 
-            session_file, _ = review_session_body.ensure_generated_review_session(
+            session_file, _ = review_session_files.ensure_generated_review_session(
                 plan_dir, review_harness="claude"
             )
             (plan_dir / review.FINAL_REVIEW_FILENAME).write_text(
@@ -439,7 +442,7 @@ class ReviewSessionHelperTests(unittest.TestCase):
             plan_dir = Path(tmp)
             write_plan(plan_dir, ("complete",))
 
-            session_file, _ = review_session_body.ensure_generated_review_session(
+            session_file, _ = review_session_files.ensure_generated_review_session(
                 plan_dir, review_harness="claude"
             )
             (plan_dir / review.FINAL_REVIEW_FILENAME).write_text(
@@ -460,7 +463,7 @@ class ReviewSessionHelperTests(unittest.TestCase):
             plan_dir = Path(tmp)
             write_plan(plan_dir, ("complete",))
 
-            session_file, _ = review_session_body.ensure_generated_review_session(
+            session_file, _ = review_session_files.ensure_generated_review_session(
                 plan_dir, review_harness="claude"
             )
             (plan_dir / review.FINAL_REVIEW_FILENAME).write_text(
@@ -490,7 +493,7 @@ class ReviewSessionHelperTests(unittest.TestCase):
             plan_dir = Path(tmp)
             write_plan(plan_dir, ("complete",))
 
-            session_file, _ = review_session_body.ensure_generated_review_session(
+            session_file, _ = review_session_files.ensure_generated_review_session(
                 plan_dir, review_harness="claude"
             )
             (plan_dir / review.FINAL_REVIEW_FILENAME).write_text(

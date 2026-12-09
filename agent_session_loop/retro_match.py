@@ -25,7 +25,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from . import plans_session_ids, plans_snapshot, retro, retro_decisions
+from . import plans_session_ids, plans_snapshot, retro_decisions, retro_models
 from .contracts import CommandCheck, read_completion_contract
 from .verification_models import verification_context_from_plan
 
@@ -62,7 +62,7 @@ class PlanCheck:
             "session": self.session,
             "name": self.name,
             "cwd": self.cwd,
-            "command": retro.display_command(self.argv),
+            "command": retro_models.display_command(self.argv),
             "timeout_seconds": self.timeout_seconds,
         }
 
@@ -168,7 +168,7 @@ def _related(path_a: str, path_b: str) -> bool:
 def _tier(pattern: dict[str, Any], decision: retro_decisions.Decision | None) -> str:
     if decision is not None and decision.decision == retro_decisions.DECISION_DISMISSED:
         return TIER_DISMISSED
-    if pattern["status"] == retro.STATUS_SETTLED:
+    if pattern["status"] == retro_models.STATUS_SETTLED:
         return TIER_SETTLED
     if decision is not None and decision.decision == retro_decisions.DECISION_ACCEPTED:
         return TIER_WARNING
@@ -178,7 +178,7 @@ def _tier(pattern: dict[str, Any], decision: retro_decisions.Decision | None) ->
 def match_plan(
     plan_dir: str | Path,
     cwd: str | Path,
-    report: retro.RetroReport,
+    report: retro_models.RetroReport,
     decisions: dict[str, retro_decisions.Decision],
     *,
     include_all: bool = False,
@@ -191,7 +191,7 @@ def match_plan(
     for pattern in report.patterns if sessions else ():
         matched_checks: list[dict[str, Any]] = []
         kind: str | None = None
-        if pattern["family"] == retro.FAMILY_CHECK:
+        if pattern["family"] == retro_models.FAMILY_CHECK:
             for check in checks:
                 found = _check_match(pattern["key"], check)
                 if found is None:

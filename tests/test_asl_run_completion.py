@@ -42,7 +42,7 @@ from agent_session_loop import (
     plans_snapshot,
     review_cycle,
     review_delta,
-    review_session_body,
+    review_session_files,
     run_completion,
     run_completion_commit,
     run_completion_repairs,
@@ -557,7 +557,7 @@ class StopBeforeReviewTests(CompletionTestCase):
                 return_value=(None, None),
             ),
             mock.patch.object(
-                review_session_body,
+                review_session_files,
                 "ensure_generated_review_session",
                 side_effect=plans_errors.PlanError("cannot write"),
             ),

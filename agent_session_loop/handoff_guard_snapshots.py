@@ -8,7 +8,13 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from . import repository_evidence, repository_intent, review_guard, workspaces
+from . import (
+    repository_evidence,
+    repository_intent,
+    repository_intent_candidates,
+    review_guard,
+    workspaces,
+)
 
 
 def _capture_workspace_write_guard_snapshot(
@@ -111,8 +117,12 @@ def _legacy_unobserved_repositories(
             # still judged on every artifact that can be, and a missing
             # fingerprint is caught by the comparison, not by this scan.
             continue
-        candidates.extend(repository_intent.candidates_from_plan_document(text))
-    candidates.extend(repository_intent.candidates_from_execution_roots([cwd]))
+        candidates.extend(
+            repository_intent_candidates.candidates_from_plan_document(text)
+        )
+    candidates.extend(
+        repository_intent_candidates.candidates_from_execution_roots([cwd])
+    )
     intent = repository_intent.resolve_intent(
         candidates,
         root=cwd,

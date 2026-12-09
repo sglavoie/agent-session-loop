@@ -15,7 +15,7 @@ from agent_session_loop import (
     events,
     harnesses,
     plans_payloads,
-    review_session_body,
+    review_session_files,
     run_control,
     state,
 )
@@ -237,7 +237,7 @@ class ModelControlTests(FakeHarnessIntegrationBase):
         configured = json.loads(config_path.read_text(encoding="utf-8"))
         configured["claude"] = {"executable": str(fake_codex)}
         config_path.write_text(json.dumps(configured), encoding="utf-8")
-        review_session_body.ensure_generated_review_session(
+        review_session_files.ensure_generated_review_session(
             plan_dir, review_harness="claude"
         )
         control_queue.append_command(

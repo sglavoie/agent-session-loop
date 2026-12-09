@@ -9,6 +9,7 @@ from typing import Any
 
 from . import assurance_ledger as ledger
 from . import assurance_reconcile as reconcile
+from . import assurance_reconcile_preview as reconcile_preview
 from . import responses
 from .assurance_cli_actions import (
     _confirm,
@@ -41,7 +42,7 @@ _RECONCILE_HINTS: dict[str, str] = {
     reconcile.UNRESOLVED_DECISION: (
         "rewrite each 'review' decision as 'merge' or 'keep-distinct'"
     ),
-    reconcile.IDENTITY_KEY_CONFLICT: (
+    reconcile_preview.IDENTITY_KEY_CONFLICT: (
         "run `asl assurance show ISSUE` to see which issue already owns the key"
     ),
     REASON_MANIFEST_READ_FAILED: (
@@ -220,7 +221,7 @@ def assurance_reconcile_from_args(args: argparse.Namespace) -> int:
         return 1
 
     warnings = _warning_fields(inbox)
-    preview = reconcile.build_preview(inbox)
+    preview = reconcile_preview.build_preview(inbox)
     payload = responses.success_payload(
         COMMAND_ASSURANCE_RECONCILE,
         ledger_path=str(ledger.ledger_path(args.state_dir)),

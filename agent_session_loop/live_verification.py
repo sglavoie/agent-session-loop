@@ -26,7 +26,7 @@ records they own are:
 Every one of those writes goes through the :class:`_RunPersistence` handle the
 caller supplied, under that handle's lock, so this module never opens a file of
 its own. Verification additionally announces itself to the AgentMux projection
-through ``run_persistence._notify_agent_mux_loop``, looked up on the module at
+through ``run_agent_mux_notify._notify_agent_mux_loop``, looked up on the module at
 call time rather than bound at definition, so a patched notifier is still the
 one reached; finalization publishes no notification at all, because its whole
 audience is the state record an operator or a supervisor reads.

@@ -14,7 +14,7 @@ from . import (
     review_continuation,
     review_cycle,
     review_guard,
-    review_session_body,
+    review_session_files,
     run_inputs,
     run_payloads,
     run_selection,
@@ -101,7 +101,7 @@ def _prepare_review_and_resume(frame: RunFrame) -> RunResult | None:
 
     if not frame.review_requested:
         frame.pending_review = (
-            review_session_body.find_pending_generated_review_session(
+            review_session_files.find_pending_generated_review_session(
                 frame.snapshot.plan_dir
             )
         )

@@ -9,7 +9,7 @@ from agent_session_loop import agent_mux_contract as contract
 from agent_session_loop import (
     agent_mux_delivery,
     agent_mux_projection,
-    run_persistence,
+    run_agent_mux_notify,
 )
 
 from .support_asl_agent_mux_projection import (
@@ -107,12 +107,12 @@ class HookIdentityTests(unittest.TestCase):
             agent_mux_delivery.WAIT_START_EVENT,
             extra={
                 "question_id": "q-7",
-                "question_preview": run_persistence._question_preview("x" * 500),
+                "question_preview": run_agent_mux_notify._question_preview("x" * 500),
             },
         )
         self._validate(hook_payload)
         self.assertEqual(
-            run_persistence.AGENT_MUX_QUESTION_PREVIEW_CHARS,
+            run_agent_mux_notify.AGENT_MUX_QUESTION_PREVIEW_CHARS,
             len(hook_payload["question_preview"]),
         )
 

@@ -9,7 +9,7 @@ from . import (
     continuation_guards,
     handoff_correction,
     handoff_guards,
-    redirect_continuation,
+    redirect_continuation_models,
     repair_provenance,
     run_coordination_control_drain,
     run_coordination_mailbox_wait,
@@ -109,7 +109,7 @@ def _settle_turn_outcome(frame: RunFrame) -> RunResult | LoopSignal | None:
         )
         return LoopSignal.BREAK
 
-    if terminating_disposition == redirect_continuation.DISPOSITION_REDIRECTED:
+    if terminating_disposition == redirect_continuation_models.DISPOSITION_REDIRECTED:
         frame.redirected = turn_dispositions.settle_redirected_turn(
             frame.ctx,
             frame.ctx.run_controls,

@@ -25,7 +25,7 @@ where the turn's own payload begins.
 
 Durable records this boundary writes, all through collaborators that already
 own them: the **pending review session file** (its refreshed contract through
-``review_session_contract``, its re-derived scope through ``review_delta``, and
+``review_session_contract``, its re-derived scope through ``review_delta_refresh``, and
 its repository bases through ``review_session_body``), the **repair child's
 write scope** (``workspace_evidence``), the plan's **active readiness state**
 after either rewrite (``readiness_gate``), and the **repair commit preflight**
@@ -102,6 +102,7 @@ from . import readiness_gate as readiness_gate
 from . import redirect_ack_carry as redirect_ack_carry
 from . import repository_evidence as repository_evidence
 from . import review_delta as review_delta
+from . import review_delta_refresh as review_delta_refresh
 from . import review_guard as review_guard
 from . import review_repair as review_repair
 from . import review_session_body as review_session_body

@@ -13,7 +13,7 @@ from . import (
     plans_payloads,
     readiness_gate,
     repository_evidence,
-    review_delta,
+    review_delta_refresh,
     review_repair,
     review_session_body,
     review_session_contract,
@@ -88,7 +88,7 @@ def prepare_review_session(
         contract_refreshed = refreshed_text != review_text
         if contract_refreshed:
             durability.replace_text(session.path, refreshed_text)
-        rescoped = review_delta._refresh_pending_review_scope(
+        rescoped = review_delta_refresh._refresh_pending_review_scope(
             session=session,
             event_path=ctx.event_path,
             plan_dir=snapshot.plan_dir,

@@ -13,8 +13,8 @@ from agent_session_loop import (
     plans_files,
     plans_metadata,
     preflight_cli,
-    prepare,
     prepare_expand_ingest,
+    prepare_finalize,
     prepare_models,
     prepare_packet,
     prepare_results,
@@ -147,7 +147,7 @@ class PrepareRebindAndCorrectionTests(PrepareEndToEndFixtures):
             (
                 "baseline",
                 mock.patch.object(
-                    prepare, "_run_baseline_stage", return_value=unsatisfied
+                    prepare_finalize, "_run_baseline_stage", return_value=unsatisfied
                 ),
                 _recording_validator([]),
                 prepare_results.PREPARE_STAGE_BASELINE,

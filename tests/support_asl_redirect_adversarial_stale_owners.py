@@ -18,7 +18,7 @@ from .support_asl_redirect_adversarial_base import (
     plans_session_ids,
     process_tree,
     redirect_admission,
-    redirect_continuation,
+    redirect_continuation_models,
     redirect_recovery,
     redirect_store_requests,
     redirect_store_vocab,
@@ -270,7 +270,7 @@ class ReviewRepairTests(JournalTestCase):
         self.assertEqual((), self.journal().requests, "a refusal persisted a record")
 
     def test_a_correction_does_not_follow_selection_into_a_repair_child(self) -> None:
-        pending = redirect_continuation.PendingRedirect.after_turn(
+        pending = redirect_continuation_models.PendingRedirect.after_turn(
             [_accepted("op-repair")],
             session_id=SESSION_ID,
             harness="codex",
@@ -287,7 +287,7 @@ class ReviewRepairTests(JournalTestCase):
 
         # And a second acceptance for the repair child starts its own lineage
         # rather than extending the parent's.
-        child = redirect_continuation.PendingRedirect.after_turn(
+        child = redirect_continuation_models.PendingRedirect.after_turn(
             [_accepted("op-child", turn_index=2, feedback_bytes=9, digest="e")],
             session_id=f"{SESSION_ID}.1",
             harness="codex",
@@ -299,14 +299,14 @@ class ReviewRepairTests(JournalTestCase):
         self.assertEqual(("op-child",), child.operation_ids)
 
     def test_a_second_correction_on_a_corrected_turn_extends_one_lineage(self) -> None:
-        first = redirect_continuation.PendingRedirect.after_turn(
+        first = redirect_continuation_models.PendingRedirect.after_turn(
             [_accepted("op-one", feedback_bytes=5, digest="a")],
             session_id=SESSION_ID,
             harness="codex",
             conversation_id="codex:thread-1",
             turn_index=1,
         )
-        second = redirect_continuation.PendingRedirect.after_turn(
+        second = redirect_continuation_models.PendingRedirect.after_turn(
             [_accepted("op-two", turn_index=2, feedback_bytes=7, digest="b")],
             session_id=SESSION_ID,
             harness="codex",

@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from agent_session_loop import repository_intent
+from agent_session_loop import repository_intent, repository_intent_candidates
 from agent_session_loop.workspaces import canonicalize_filesystem_path
 from tests.support import (
     DEFAULT_MULTI_REPO_SPECS,
@@ -220,7 +220,7 @@ class PlanIntentTests(unittest.TestCase):
     def test_source_only_evidence_can_be_conclusive(self) -> None:
         text = f"Edit {self.first}/README.md.\nThen add {self.second}/src/new.py.\n"
 
-        intent = repository_intent.plan_intent(text, root=self.first)
+        intent = repository_intent_candidates.plan_intent(text, root=self.first)
 
         self.assertTrue(intent.registry_required)
 
@@ -250,10 +250,12 @@ class PlanIntentTests(unittest.TestCase):
         }
 
         self.assertFalse(
-            repository_intent.plan_intent(text, root=self.first).registry_required
+            repository_intent_candidates.plan_intent(
+                text, root=self.first
+            ).registry_required
         )
         self.assertTrue(
-            repository_intent.plan_intent(
+            repository_intent_candidates.plan_intent(
                 text, root=self.first, contracts_by_id=contracts_by_id
             ).registry_required
         )

@@ -13,7 +13,9 @@ single-repository run diffs one worktree; a registered run diffs every
 repository in the ordered registry and combines the results into one
 alias-qualified file list. Both routes share the same evidence readers and the
 same fail-closed rule, which is why they live together rather than beside
-their respective callers.
+their respective callers. The registered route lives in
+:mod:`review_delta_registered` and the pending-scope rewrite in
+:mod:`review_delta_refresh`; both import the evidence readers from here.
 
 Durable records this boundary writes:
 
@@ -70,20 +72,16 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from . import (
-    durability,
     events,
     plans_errors,
-    plans_files,
     plans_models,
     review,
     review_continuation,
     review_guard,
     review_guard_git,
     review_session_body,
-    run_persistence,
     verification_models,
     verification_transitions,
-    workspaces,
 )
 from .run_errors import RunError
 
@@ -420,219 +418,3 @@ def _compute_review_delta_context(
         },
         None,
     )
-
-
-def _compute_registered_review_delta_context(
-    *,
-    event_path: Path,
-    plan_dir: Path,
-    workspace: workspaces.ResolvedWorkspace,
-) -> tuple[dict[str, Any] | None, str | None]:
-    """Compute one fail-closed combined delta across the ordered registry."""
-    cycle = _last_repairs_materialized_cycle(event_path)
-    if cycle is None:
-        return None, "no-prior-repair-cycle"
-    findings = _prior_review_findings(plan_dir)
-    if not findings:
-        return None, "prior-findings-unavailable"
-    degraded = {
-        "mode": review_session_body.REVIEW_SCOPE_FULL,
-        "prior_findings": findings,
-    }
-    raw_bases = cycle.get("repositories")
-    if not isinstance(raw_bases, list):
-        return degraded, "no-recorded-repository-bases"
-    bases = {
-        item.get("alias"): item
-        for item in raw_bases
-        if isinstance(item, Mapping) and isinstance(item.get("alias"), str)
-    }
-    repository_deltas: list[dict[str, Any]] = []
-    all_changed: list[str] = []
-    for repository in workspace.repositories:
-        base_record = bases.get(repository.alias)
-        if not isinstance(base_record, Mapping):
-            return degraded, f"base-missing:{repository.alias}"
-        base = base_record.get("head")
-        if not isinstance(base, str) or not base:
-            return degraded, f"no-recorded-base:{repository.alias}"
-        dirty = base_record.get("worktree_dirty")
-        raw_dirty_paths = base_record.get("dirty_paths")
-        if dirty is False:
-            baseline_dirty: list[str] = []
-        elif dirty is True and isinstance(raw_dirty_paths, list):
-            prefix = f"{repository.alias}:"
-            baseline_dirty = [
-                path[len(prefix) :]
-                for path in raw_dirty_paths
-                if isinstance(path, str) and path.startswith(prefix)
-            ]
-        else:
-            return degraded, f"dirty-base-evidence-missing:{repository.alias}"
-        try:
-            resolved = review_guard_git._run_git(
-                repository.root,
-                ["rev-parse", "--verify", f"{base}^{{commit}}"],
-            )
-            ancestor = review_guard_git._run_git(
-                repository.root,
-                ["merge-base", "--is-ancestor", base, "HEAD"],
-            )
-            names = review_guard_git._run_git(
-                repository.root,
-                [
-                    "diff",
-                    "--name-only",
-                    "-z",
-                    *review_session_body._DELTA_DIFF_FLAGS,
-                    base,
-                ],
-            )
-            index_names = review_guard_git._run_git(
-                repository.root,
-                [
-                    "diff",
-                    "--cached",
-                    "--name-only",
-                    "-z",
-                    *review_session_body._DELTA_DIFF_FLAGS,
-                    base,
-                ],
-            )
-            untracked = review_guard_git._run_git(
-                repository.root,
-                [
-                    "ls-files",
-                    "--others",
-                    "--exclude-standard",
-                    "--full-name",
-                    "-z",
-                    "--",
-                    ":(top)",
-                ],
-            )
-            index_flags = review_guard_git._run_git(
-                repository.root,
-                ["ls-files", "-v", "--full-name", "-z", "--", ":(top)"],
-            )
-        except RunError:
-            return degraded, f"git-unavailable:{repository.alias}"
-        probes = (
-            (resolved, "base-unresolvable"),
-            (ancestor, "base-not-ancestor"),
-            (names, "base-diff-failed"),
-            (index_names, "index-diff-failed"),
-            (untracked, "untracked-scan-failed"),
-            (index_flags, "index-flags-scan-failed"),
-        )
-        for result, reason in probes:
-            if result.returncode != 0:
-                return degraded, f"{reason}:{repository.alias}"
-        relative_paths = sorted(
-            {
-                line
-                for line in (
-                    *names.stdout.split("\0"),
-                    *index_names.stdout.split("\0"),
-                    *untracked.stdout.split("\0"),
-                    *review_guard._index_flagged_paths(index_flags.stdout),
-                    *baseline_dirty,
-                )
-                if line
-            }
-        )
-        qualified_paths = [f"{repository.alias}:{path}" for path in relative_paths]
-        all_changed.extend(qualified_paths)
-        repository_deltas.append(
-            {
-                "alias": repository.alias,
-                "path": repository.repository.path,
-                "base_sha": base,
-                "changed_files": qualified_paths,
-                "baseline_dirty": bool(baseline_dirty),
-            }
-        )
-    return (
-        {
-            "mode": review_session_body.REVIEW_SCOPE_DELTA,
-            "repositories": repository_deltas,
-            "changed_files": all_changed,
-            "prior_findings": findings,
-        },
-        None,
-    )
-
-
-# ---------------------------------------------------------------------------
-# Pending-scope refresh
-# ---------------------------------------------------------------------------
-
-
-def _refresh_pending_review_scope(
-    *,
-    session: plans_models.SessionStatus,
-    event_path: Path,
-    plan_dir: Path,
-    cwd: Path,
-    workspace: workspaces.ResolvedWorkspace | None,
-    run_id: str,
-    persistence: run_persistence._RunPersistence,
-) -> bool:
-    """Re-derive a pending review session's scope, returning whether it moved.
-
-    A pending delta review may have been written by an earlier run: its file
-    list is static, and `git diff <base>` does not show untracked files, so an
-    untracked file created since then would be invisible to the reviewer. The
-    scope is therefore rebuilt from current Git evidence — widening to full
-    whenever that evidence can no longer prove a narrower one — immediately
-    before the session executes. Only the scope section is rewritten, so the
-    session keeps its identity, version marker, and pending handoff.
-    """
-    # Edited as LF text and written back in the file's own line ending, so a
-    # re-scope does not silently convert a CRLF session.
-    text, line_ending = plans_files.read_text_and_line_ending(session.path)
-    if review_session_body.REVIEW_SCOPE_HEADING not in text:
-        return False
-    if workspace is None:
-        delta, fallback_reason = _compute_review_delta_context(
-            event_path=event_path,
-            plan_dir=plan_dir,
-            cwd=cwd,
-        )
-    else:
-        delta, fallback_reason = _compute_registered_review_delta_context(
-            event_path=event_path,
-            plan_dir=plan_dir,
-            workspace=workspace,
-        )
-    rescoped = review_session_body.rescoped_review_session_body(text, delta)
-    if rescoped is None or rescoped == text:
-        return False
-    durability.replace_text(
-        session.path,
-        plans_files.with_line_ending(rescoped, line_ending),
-        sync_file=True,
-        sync_parent=True,
-    )
-    persistence.append_event(
-        event_path,
-        events.REVIEW_SCOPE_EVENT,
-        {
-            "run_id": run_id,
-            "session_id": session.id,
-            "scope": (
-                delta["mode"]
-                if delta is not None
-                else review_session_body.REVIEW_SCOPE_FULL
-            ),
-            "base_sha": (delta.get("base_sha") if delta is not None else None),
-            **(
-                {"repositories": delta.get("repositories")}
-                if delta is not None and "repositories" in delta
-                else {}
-            ),
-            "fallback_reason": fallback_reason,
-            "refreshed": True,
-        },
-    )
-    return True

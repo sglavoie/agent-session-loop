@@ -101,6 +101,7 @@ from . import plans_payloads as plans_payloads
 from . import plans_progress as plans_progress
 from . import plans_snapshot as plans_snapshot
 from . import redirect_continuation as redirect_continuation
+from . import redirect_continuation_models as redirect_continuation_models
 from . import repository_evidence as repository_evidence
 from . import repository_intent as repository_intent
 from . import review as review

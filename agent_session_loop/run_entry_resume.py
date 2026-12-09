@@ -30,7 +30,7 @@ import json
 import sys
 from typing import Any
 
-from . import events, run_flags, state
+from . import events, run_flag_spec, run_flags, state
 from .run_entry_resume_command import _reconstruct_resume_command
 
 # Flag dests rehydrated from a persisted ``run_config`` by ``asl run --resume``.
@@ -66,7 +66,7 @@ _RESUME_OVERLAY_EXCLUDED_DESTS = frozenset(
 def _resume_overlay_dests() -> tuple[str, ...]:
     seen: set[str] = set()
     dests: list[str] = []
-    for flag in run_flags.RUN_FLAG_SPEC:
+    for flag in run_flag_spec.RUN_FLAG_SPEC:
         if (
             flag.positional
             or flag.dest in _RESUME_OVERLAY_EXCLUDED_DESTS

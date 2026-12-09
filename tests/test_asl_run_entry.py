@@ -60,7 +60,7 @@ from agent_session_loop import (
     run_entry_resume,
     run_entry_resume_command,
     run_errors,
-    run_flags,
+    run_flag_spec,
     run_loop,
     runner,
     state,
@@ -333,7 +333,7 @@ class ResumeOverlayTests(unittest.TestCase):
     def test_the_overlay_dests_are_derived_from_the_flag_spec(self) -> None:
         expected: list[str] = []
         excluded = run_entry_resume._RESUME_OVERLAY_EXCLUDED_DESTS
-        for flag in run_flags.RUN_FLAG_SPEC:
+        for flag in run_flag_spec.RUN_FLAG_SPEC:
             if flag.positional or flag.dest in excluded:
                 continue
             if flag.dest not in expected:

@@ -13,8 +13,8 @@ from unittest import mock
 from agent_session_loop import (
     agent_mux_delivery,
     events,
+    run_agent_mux_notify,
     run_coordination_constants,
-    run_persistence,
     turn_execution_protocols,
 )
 from tests.support import (
@@ -64,18 +64,22 @@ class AgentMuxWaitNotificationTests(unittest.TestCase):
     def test_question_preview_collapses_whitespace_and_caps_length(self) -> None:
         self.assertEqual(
             "Should we use 1a or 1b?",
-            run_persistence._question_preview("  Should we use\n\t1a  or 1b?  \n"),
+            run_agent_mux_notify._question_preview("  Should we use\n\t1a  or 1b?  \n"),
         )
-        self.assertIsNone(run_persistence._question_preview(None))
-        self.assertIsNone(run_persistence._question_preview("  \n\t "))
+        self.assertIsNone(run_agent_mux_notify._question_preview(None))
+        self.assertIsNone(run_agent_mux_notify._question_preview("  \n\t "))
 
-        capped = run_persistence._question_preview("x" * 500)
-        self.assertEqual(run_persistence.AGENT_MUX_QUESTION_PREVIEW_CHARS, len(capped))
-        self.assertEqual("x" * run_persistence.AGENT_MUX_QUESTION_PREVIEW_CHARS, capped)
+        capped = run_agent_mux_notify._question_preview("x" * 500)
+        self.assertEqual(
+            run_agent_mux_notify.AGENT_MUX_QUESTION_PREVIEW_CHARS, len(capped)
+        )
+        self.assertEqual(
+            "x" * run_agent_mux_notify.AGENT_MUX_QUESTION_PREVIEW_CHARS, capped
+        )
 
-        multiline = run_persistence._question_preview("line\n" * 400)
+        multiline = run_agent_mux_notify._question_preview("line\n" * 400)
         self.assertLessEqual(
-            len(multiline), run_persistence.AGENT_MUX_QUESTION_PREVIEW_CHARS
+            len(multiline), run_agent_mux_notify.AGENT_MUX_QUESTION_PREVIEW_CHARS
         )
         self.assertNotIn("\n", multiline)
 
@@ -93,7 +97,7 @@ class AgentMuxWaitNotificationTests(unittest.TestCase):
                     return_value=self._accepted_delivery(),
                 ) as run,
             ):
-                run_persistence._notify_agent_mux_loop_wait_started(
+                run_agent_mux_notify._notify_agent_mux_loop_wait_started(
                     payload,
                     question_id="question-1",
                     question_text="Should we use\n\n1a or 1b? " + "detail " * 100,
@@ -109,7 +113,7 @@ class AgentMuxWaitNotificationTests(unittest.TestCase):
             preview = hook_payload["question_preview"]
             self.assertTrue(preview.startswith("Should we use 1a or 1b? detail"))
             self.assertLessEqual(
-                len(preview), run_persistence.AGENT_MUX_QUESTION_PREVIEW_CHARS
+                len(preview), run_agent_mux_notify.AGENT_MUX_QUESTION_PREVIEW_CHARS
             )
             self.assertNotIn("wait_reason", hook_payload)
 
@@ -127,7 +131,7 @@ class AgentMuxWaitNotificationTests(unittest.TestCase):
                     return_value=self._accepted_delivery(),
                 ) as run,
             ):
-                run_persistence._notify_agent_mux_loop_wait_started(
+                run_agent_mux_notify._notify_agent_mux_loop_wait_started(
                     payload,
                     question_id="question-1",
                     question_text=None,
@@ -162,7 +166,7 @@ class AgentMuxWaitNotificationTests(unittest.TestCase):
                         return_value=self._accepted_delivery(),
                     ) as run,
                 ):
-                    run_persistence._notify_agent_mux_loop_wait_ended(
+                    run_agent_mux_notify._notify_agent_mux_loop_wait_ended(
                         payload,
                         question_id="question-1",
                         wait_reason=wait_reason,
@@ -189,12 +193,12 @@ class AgentMuxWaitNotificationTests(unittest.TestCase):
                 ),
                 mock.patch.object(agent_mux_delivery.subprocess, "run") as run,
             ):
-                run_persistence._notify_agent_mux_loop_wait_started(
+                run_agent_mux_notify._notify_agent_mux_loop_wait_started(
                     payload,
                     question_id="question-1",
                     question_text="Should we use 1a or 1b?",
                 )
-                run_persistence._notify_agent_mux_loop_wait_ended(
+                run_agent_mux_notify._notify_agent_mux_loop_wait_ended(
                     payload,
                     question_id="question-1",
                     wait_reason="timeout",

@@ -38,7 +38,7 @@ from agent_session_loop import (
     plans_files,
     preflight_runtime_hints,
     run_entry_resume,
-    run_flags,
+    run_flag_spec,
     turn_execution_executor,
     recovery_card_models,
     workspaces,

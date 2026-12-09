@@ -149,8 +149,10 @@ records, parsing, file reads, and index rebuilding in `assurance_ledger_*`.
 
 Turn dispositions retain their entry points in `turn_dispositions.py`, with
 continuation models, redirect settlement, mailbox waits, and failure handling in
-`turn_disposition_*`. The tail keeps its CLI and follower in `tail.py`; its
+`turn_disposition_*`. The tail keeps its CLI in `tail.py` and its follower in `tail_follow.py`; its
 `tail_*` siblings own records, control messages, event formatting, and log reads.
+The `asl run` flag table lives in `run_flag_spec.py`; `run_flags.py` builds
+parsers from it and validates namespaces.
 The tail uses state-derived logs and completion only when the state still names
 the run being followed, so a later run cannot add output to the earlier run's
 tail. Log following fingerprints the consumed prefix of an opened file: an

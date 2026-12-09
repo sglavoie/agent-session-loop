@@ -12,12 +12,12 @@ from . import (
     mailbox_models,
     mailbox_vocabulary,
     plans_models,
+    run_agent_mux_notify,
     run_coordination_mailbox_poll,
     run_coordination_mailbox_question,
     run_coordination_mailbox_wait,
     run_coordination_wait_models,
     run_coordination_wait_state,
-    run_persistence,
     run_prompts,
     turn_disposition_models,
     turn_execution_signals,
@@ -79,7 +79,9 @@ def _enter_mailbox_reply_wait(
             persistence=ctx.persistence,
         ),
         persistence=ctx.persistence,
-        notifier=run_persistence._AgentMuxWaitNotifier(ctx.payload, ctx.persistence),
+        notifier=run_agent_mux_notify._AgentMuxWaitNotifier(
+            ctx.payload, ctx.persistence
+        ),
         poll_controls=mailbox_poll,
         # Resolved by the caller rather than inside the coordinator so the
         # runner keeps owning both names: callers patch them on the runner to

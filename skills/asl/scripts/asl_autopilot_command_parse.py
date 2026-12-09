@@ -17,6 +17,7 @@ from asl_autopilot_constants import (
 
 from agent_session_loop import cli_trace as _cli_trace
 from agent_session_loop import review as _review
+from agent_session_loop import run_flag_spec as _run_flag_spec
 from agent_session_loop import run_flags as _run_flags
 from agent_session_loop import run_inputs as _run_inputs
 
@@ -96,7 +97,7 @@ _CHILD_RUN_ARG_SKIP_DESTS = frozenset(
 
 
 def _append_child_run_flag(
-    argv: list[str], flag: _run_flags.RunFlag, value: Any
+    argv: list[str], flag: _run_flag_spec.RunFlag, value: Any
 ) -> None:
     """Serialize one parsed run flag back into child argv.
 
@@ -134,7 +135,7 @@ def _build_child_run_args(
     """Reconstruct the supervised ``asl run`` argv from the declarative spec."""
     argv = ["run", plan_dir]
     legacy_cycles = getattr(namespace, "max_review_fix_plans", None)
-    for flag in _run_flags.RUN_FLAG_SPEC:
+    for flag in _run_flag_spec.RUN_FLAG_SPEC:
         if flag.positional or flag.dest in _CHILD_RUN_ARG_SKIP_DESTS:
             continue
         if flag.dest == "max_review_fix_cycles":

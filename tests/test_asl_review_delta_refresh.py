@@ -12,7 +12,7 @@ from agent_session_loop import (
     plans_session_ids,
     plans_snapshot,
     review,
-    review_delta,
+    review_delta_refresh,
     review_session_body,
     run_persistence,
 )
@@ -52,7 +52,7 @@ class PendingScopeRefreshTests(DeltaHarness):
         )
 
     def _refresh(self, path: Path) -> bool:
-        return review_delta._refresh_pending_review_scope(
+        return review_delta_refresh._refresh_pending_review_scope(
             session=self._session_status(path.stem.removeprefix("session-")),
             event_path=self.event_path,
             plan_dir=self.plan_dir,

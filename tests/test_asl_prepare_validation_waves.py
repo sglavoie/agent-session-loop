@@ -11,8 +11,8 @@ from unittest import mock
 from agent_session_loop import (
     plans_errors,
     preflight,
-    prepare,
     prepare_expand_ingest,
+    prepare_finalize,
     prepare_models,
     prepare_packet,
     prepare_parsing,
@@ -292,7 +292,9 @@ class PrepareValidationWaveAndBlockerTests(PrepareEndToEndFixtures):
             return payload
 
         with (
-            mock.patch.object(prepare, "_run_baseline_stage") as baseline_stage,
+            mock.patch.object(
+                prepare_finalize, "_run_baseline_stage"
+            ) as baseline_stage,
             mock.patch.object(preflight, "run_preflight") as run_preflight,
         ):
             failed = self._prepare(source, contract_problem_validator)

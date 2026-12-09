@@ -20,6 +20,7 @@ from . import (
     qna,
     review_guard,
     review_repair,
+    run_agent_mux_notify,
     run_commit,
     run_control,
     run_coordination_control_drain,
@@ -336,7 +337,7 @@ def _open_run_state(frame: RunFrame) -> RunResult | None:
         return _terminalize(frame.ctx, 1)
     _reconcile_stranded_redirects(frame.ctx, args=frame.args, snapshot=frame.snapshot)
     frame.ctx.persistence.write_state(frame.ctx.payload)
-    run_persistence._notify_agent_mux_loop_started(
+    run_agent_mux_notify._notify_agent_mux_loop_started(
         frame.ctx.payload, frame.ctx.persistence
     )
     frame.ctx.progress.run_started(frame.ctx.payload)

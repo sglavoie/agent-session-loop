@@ -10,6 +10,7 @@ from unittest import mock
 
 from agent_session_loop import (
     agent_mux_delivery,
+    run_agent_mux_notify,
     run_persistence,
 )
 from tests.support import (
@@ -122,8 +123,12 @@ class RunPersistenceLockTests(unittest.TestCase):
         with mock.patch.object(
             run_persistence, "_write_state_payload", side_effect=record_hold
         ):
-            first = run_persistence._allocate_agent_mux_sequence(payload, persistence)
-            second = run_persistence._allocate_agent_mux_sequence(payload, persistence)
+            first = run_agent_mux_notify._allocate_agent_mux_sequence(
+                payload, persistence
+            )
+            second = run_agent_mux_notify._allocate_agent_mux_sequence(
+                payload, persistence
+            )
 
         self.assertEqual([1, 2], [first, second])
         self.assertEqual(2, payload["agent_mux_sequence"])
@@ -144,7 +149,7 @@ class RunPersistenceLockTests(unittest.TestCase):
         with mock.patch.object(
             agent_mux_delivery, "notify", side_effect=fake_notify
         ) as notify:
-            run_persistence._notify_agent_mux_loop_started(payload, persistence)
+            run_agent_mux_notify._notify_agent_mux_loop_started(payload, persistence)
 
         self.assertEqual(1, notify.call_count)
         self.assertEqual([False], held)

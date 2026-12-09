@@ -10,7 +10,7 @@ from typing import Any, Protocol
 from . import (
     plans_models,
     plans_snapshot,
-    redirect_continuation,
+    redirect_continuation_models,
     run_persistence,
     run_prompts,
 )
@@ -97,7 +97,7 @@ class RedirectContinuation:
     """
 
     snapshot: plans_models.PlanSnapshot | None
-    pending: redirect_continuation.PendingRedirect
+    pending: redirect_continuation_models.PendingRedirect
 
 
 @dataclasses.dataclass(frozen=True)

@@ -10,6 +10,7 @@ from . import (
     plans_models,
     plans_payloads,
     redirect_continuation,
+    redirect_continuation_models,
     redirect_recovery,
     redirect_restart,
     redirect_store_models,
@@ -127,7 +128,7 @@ def _close_turn_controls(
 def _redirected_turn_harness(
     ctx: RunContext,
     *,
-    pending: redirect_continuation.PendingRedirect | None,
+    pending: redirect_continuation_models.PendingRedirect | None,
     selected: str,
     session_id: str,
     turn_index: int,

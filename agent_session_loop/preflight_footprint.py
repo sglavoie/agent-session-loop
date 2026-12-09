@@ -8,6 +8,7 @@ from typing import Any
 
 from . import (
     repository_intent,
+    repository_intent_candidates,
     repository_scope,
     repository_scope_payload,
     repository_scope_targets,
@@ -200,7 +201,7 @@ def _repository_intent_candidates(
     candidates: list[repository_intent.IntentCandidate] = []
     for session_id in sorted(contracts_by_session):
         candidates.extend(
-            repository_intent.candidates_from_checks(
+            repository_intent_candidates.candidates_from_checks(
                 contracts_by_session[session_id].verify.checks
             )
         )
@@ -208,23 +209,31 @@ def _repository_intent_candidates(
         for status in snapshot.sessions:
             text = _read_session_text(status.session)
             if text is not None:
-                candidates.extend(repository_intent.candidates_from_plan_document(text))
+                candidates.extend(
+                    repository_intent_candidates.candidates_from_plan_document(text)
+                )
     if plan_dir is not None:
         for name in ("context.md", "manifest.md"):
             try:
                 text = (plan_dir / name).read_text(encoding="utf-8")
             except OSError:
                 continue
-            candidates.extend(repository_intent.candidates_from_plan_document(text))
+            candidates.extend(
+                repository_intent_candidates.candidates_from_plan_document(text)
+            )
         try:
             metadata = load_plan_metadata(plan_dir)
         except PlanError:
             metadata = None
         if metadata is not None:
             candidates.extend(
-                repository_intent.candidates_from_plan_metadata(metadata.to_dict())
+                repository_intent_candidates.candidates_from_plan_metadata(
+                    metadata.to_dict()
+                )
             )
-    candidates.extend(repository_intent.candidates_from_execution_roots([root]))
+    candidates.extend(
+        repository_intent_candidates.candidates_from_execution_roots([root])
+    )
     return tuple(candidates)
 
 

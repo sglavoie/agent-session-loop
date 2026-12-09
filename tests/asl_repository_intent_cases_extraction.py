@@ -5,7 +5,10 @@ from __future__ import annotations
 import unittest
 from pathlib import Path
 
-from agent_session_loop import authoring_render, repository_intent
+from agent_session_loop import (
+    authoring_render,
+    repository_intent_candidates,
+)
 
 
 def _surfaces(candidates) -> dict[str, str]:
@@ -19,7 +22,7 @@ class CandidateExtractionTests(unittest.TestCase):
             "Run `python3 -m unittest -q` afterwards.\n"
         )
 
-        surfaces = _surfaces(repository_intent.candidates_from_text(text))
+        surfaces = _surfaces(repository_intent_candidates.candidates_from_text(text))
 
         self.assertEqual("absolute-path", surfaces["/Users/dev/work/repoA/src/main.py"])
         self.assertEqual("backtick-path", surfaces["tests/support.py"])
@@ -37,7 +40,7 @@ class CandidateExtractionTests(unittest.TestCase):
 
         values = {
             candidate.value
-            for candidate in repository_intent.candidates_from_text(text)
+            for candidate in repository_intent_candidates.candidates_from_text(text)
         }
 
         self.assertEqual({"/Users/dev/work/repoA/src/main.py"}, values)
@@ -56,7 +59,7 @@ class CandidateExtractionTests(unittest.TestCase):
 
         values = {
             candidate.value
-            for candidate in repository_intent.candidates_from_text(text)
+            for candidate in repository_intent_candidates.candidates_from_text(text)
         }
 
         self.assertEqual({"/Users/dev/work/repoA/src/main.py"}, values)
@@ -72,7 +75,9 @@ class CandidateExtractionTests(unittest.TestCase):
 
         values = {
             candidate.value
-            for candidate in repository_intent.candidates_from_plan_document(text)
+            for candidate in repository_intent_candidates.candidates_from_plan_document(
+                text
+            )
         }
 
         self.assertEqual({"/Users/dev/work/repoA/src/main.py"}, values)
@@ -81,7 +86,7 @@ class CandidateExtractionTests(unittest.TestCase):
             "/Users/dev/notes/repoB/plans/source.md",
             {
                 candidate.value
-                for candidate in repository_intent.candidates_from_text(text)
+                for candidate in repository_intent_candidates.candidates_from_text(text)
             },
         )
 
@@ -94,7 +99,7 @@ class CandidateExtractionTests(unittest.TestCase):
             "Edit /Users/dev/work/repoA/src/main.py.\n"
         )
 
-        candidates = repository_intent.candidates_from_plan_document(text)
+        candidates = repository_intent_candidates.candidates_from_plan_document(text)
 
         self.assertEqual(
             [("/Users/dev/work/repoA/src/main.py", 5)],
@@ -105,8 +110,8 @@ class CandidateExtractionTests(unittest.TestCase):
         text = "Edit /Users/dev/work/repoA/src/main.py and `tests/support.py`.\n"
 
         self.assertEqual(
-            repository_intent.candidates_from_text(text),
-            repository_intent.candidates_from_plan_document(text),
+            repository_intent_candidates.candidates_from_text(text),
+            repository_intent_candidates.candidates_from_plan_document(text),
         )
 
     def test_contract_checks_yield_path_and_cwd_surfaces(self) -> None:
@@ -128,7 +133,7 @@ class CandidateExtractionTests(unittest.TestCase):
         )
 
         surfaces = _surfaces(
-            repository_intent.candidates_from_checks(contract.verify.checks)
+            repository_intent_candidates.candidates_from_checks(contract.verify.checks)
         )
 
         self.assertEqual("contract-path", surfaces["src/new.py"])
@@ -149,7 +154,7 @@ class CandidateExtractionTests(unittest.TestCase):
         }
 
         surfaces = _surfaces(
-            repository_intent.candidates_from_contract_payloads(payload)
+            repository_intent_candidates.candidates_from_contract_payloads(payload)
         )
 
         self.assertEqual("contract-path", surfaces["/w/repoA/new.py"])
@@ -163,13 +168,13 @@ class CandidateExtractionTests(unittest.TestCase):
         }
 
         metadata_surfaces = _surfaces(
-            repository_intent.candidates_from_plan_metadata(metadata)
+            repository_intent_candidates.candidates_from_plan_metadata(metadata)
         )
         execution_surfaces = _surfaces(
-            repository_intent.candidates_from_execution_roots(["/w/repoA"])
+            repository_intent_candidates.candidates_from_execution_roots(["/w/repoA"])
         )
         packet_surfaces = _surfaces(
-            repository_intent.candidates_from_task_packet(
+            repository_intent_candidates.candidates_from_task_packet(
                 [Path("/plans/p/session-1.md")]
             )
         )

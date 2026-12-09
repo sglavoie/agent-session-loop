@@ -17,6 +17,7 @@ from agent_session_loop import (
     mailbox_models,
     mailbox_snapshot,
     mailbox_vocabulary,
+    run_agent_mux_notify,
     run_coordination_mailbox_wait,
     run_coordination_wait_models,
     run_coordination_wait_record,
@@ -61,7 +62,7 @@ class ArtifactSafetyAndPauseUxTests(fixtures.ArtifactSafetyAndPauseUxCase):
             persistence = run_persistence._RunPersistence()
 
             with mock.patch.object(
-                run_persistence, "_notify_agent_mux_loop_paused"
+                run_agent_mux_notify, "_notify_agent_mux_loop_paused"
             ) as notify_paused:
                 run_coordination_wait_state.set_waiting_for_reply(
                     event_path,

@@ -12,6 +12,7 @@ from .support_asl_redirect_adversarial_base import (
     contextlib,
     os,
     redirect_continuation,
+    redirect_continuation_models,
     redirect_control,
     redirect_store_vocab,
     signal,
@@ -166,7 +167,7 @@ class CompletionRaceTests(JournalTestCase):
             self.assertTrue(clean[0])
             self.assertEqual(redirect_store_vocab.STATE_SUBMITTED, journal_state)
             self.assertEqual(
-                [redirect_continuation.REFUSE_TURN_SETTLED],
+                [redirect_continuation_models.REFUSE_TURN_SETTLED],
                 [record["reason"] for record in gate.to_payload()["refused"]],
             )
             return "settled-first"

@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 # ruff: noqa: F403, F405
+from agent_session_loop import assurance_reconcile_preview as reconcile_preview
 from tests.asl_assurance_reconcile_test_support import *
 
 
@@ -113,14 +114,14 @@ class PreviewTests(ReconcileTestCase):
         self.assertNotIn(second, [item["issue_id"] for item in payload["bindings"]])
         self.assertEqual([second], [item["issue_id"] for item in payload["blocked"]])
         self.assertEqual(
-            reconcile.IDENTITY_KEY_CONFLICT, payload["blocked"][0]["reason"]
+            reconcile_preview.IDENTITY_KEY_CONFLICT, payload["blocked"][0]["reason"]
         )
 
     def test_weaker_pairs_beyond_the_cap_are_counted_rather_than_dropped_silently(
         self,
     ) -> None:
         self.open_unbound_twins()
-        preview = reconcile.build_preview(self.inbox(), limit=0)
+        preview = reconcile_preview.build_preview(self.inbox(), limit=0)
         self.assertEqual((), preview.unresolved)
         self.assertEqual(1, preview.truncated_pairs)
 

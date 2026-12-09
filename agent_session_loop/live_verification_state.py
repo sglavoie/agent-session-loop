@@ -8,7 +8,13 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from . import clock, plans_payloads, run_persistence, run_reporting
+from . import (
+    clock,
+    plans_payloads,
+    run_agent_mux_notify,
+    run_persistence,
+    run_reporting,
+)
 
 #: How often a running `Verify` recipe stamps liveness onto ``state.json`` and
 #: the event log. A whole test suite can legitimately run for minutes without
@@ -167,7 +173,7 @@ class _LiveVerificationState:
         # a patched loop notifier is still the one this phase announces to.
         identity = self._identity_payload()
         identity.pop("review_verification_id", None)
-        run_persistence._notify_agent_mux_loop(
+        run_agent_mux_notify._notify_agent_mux_loop(
             event_name,
             self._payload,
             reason=reason,

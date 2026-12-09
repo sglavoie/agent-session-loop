@@ -12,7 +12,14 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from agent_session_loop import cli, cli_defaults, retro, retro_decisions, retro_match
+from agent_session_loop import (
+    cli,
+    cli_defaults,
+    retro,
+    retro_decisions,
+    retro_match,
+    retro_models,
+)
 from tests.support_plans import write_plan
 
 ASL_TEST_PORTABLE = True
@@ -97,7 +104,7 @@ class _PlanJournal:
         return run_id
 
 
-def _check_pattern(report: retro.RetroReport, argv: list[str]) -> dict[str, Any]:
+def _check_pattern(report: retro_models.RetroReport, argv: list[str]) -> dict[str, Any]:
     for pattern in report.patterns:
         if pattern["family"] == "check" and pattern["key"]["argv"] == argv:
             return pattern
@@ -115,7 +122,7 @@ class RetroTestBase(unittest.TestCase):
         self.repo.mkdir()
         self.corpus = _Corpus(self.state_root)
 
-    def collect(self, **kwargs: Any) -> retro.RetroReport:
+    def collect(self, **kwargs: Any) -> retro_models.RetroReport:
         return retro.collect_retro(state_dir=self.state_root, now=NOW, **kwargs)
 
 
@@ -141,8 +148,8 @@ class RetroMiningTests(RetroTestBase):
         self.assertEqual(str(self.repo), pattern["repo"])
         self.assertTrue(pattern["advice"])
         self.assertEqual(
-            retro.pattern_id(
-                "check", retro.check_key(str(self.repo), ["just", "test"])
+            retro_models.pattern_id(
+                "check", retro_models.check_key(str(self.repo), ["just", "test"])
             ),
             pattern["id"],
         )
@@ -552,7 +559,7 @@ class RetroCliTests(_MatchFixture):
 
     def test_the_parser_default_window_mirrors_the_collector(self) -> None:
         self.assertEqual(
-            retro.DEFAULT_SINCE_DAYS, cli_defaults._RETRO_DEFAULT_SINCE_DAYS
+            retro_models.DEFAULT_SINCE_DAYS, cli_defaults._RETRO_DEFAULT_SINCE_DAYS
         )
 
     def test_a_non_positive_window_is_an_input_error(self) -> None:

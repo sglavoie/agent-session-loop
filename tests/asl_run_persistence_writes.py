@@ -13,6 +13,7 @@ from agent_session_loop import (
     agent_mux_delivery,
     agent_mux_projection,
     events,
+    run_agent_mux_notify,
     run_persistence,
 )
 from tests.support import (
@@ -131,15 +132,15 @@ class NotifySeamTests(unittest.TestCase):
     """Announcements are bounded, fail-open, and never a run dependency."""
 
     def test_a_question_preview_is_a_locator_not_the_question(self) -> None:
-        self.assertIsNone(run_persistence._question_preview(None))
-        self.assertIsNone(run_persistence._question_preview("   \n  "))
+        self.assertIsNone(run_agent_mux_notify._question_preview(None))
+        self.assertIsNone(run_agent_mux_notify._question_preview("   \n  "))
         self.assertEqual(
             "one two three",
-            run_persistence._question_preview("one\n  two\tthree\n"),
+            run_agent_mux_notify._question_preview("one\n  two\tthree\n"),
         )
-        preview = run_persistence._question_preview("q" * 500)
+        preview = run_agent_mux_notify._question_preview("q" * 500)
         self.assertEqual(
-            run_persistence.AGENT_MUX_QUESTION_PREVIEW_CHARS, len(preview or "")
+            run_agent_mux_notify.AGENT_MUX_QUESTION_PREVIEW_CHARS, len(preview or "")
         )
 
     def test_a_delivery_failure_cannot_end_the_run(self) -> None:
@@ -153,7 +154,7 @@ class NotifySeamTests(unittest.TestCase):
             mock.patch.object(agent_mux_delivery, "shutil") as shutil_stub,
         ):
             shutil_stub.which.side_effect = RuntimeError("amx lookup exploded")
-            run_persistence._notify_agent_mux_loop_finished(payload, persistence)
+            run_agent_mux_notify._notify_agent_mux_loop_finished(payload, persistence)
         # The sequence is allocated before the transport is reached, so the
         # failure is visibly downstream of the durable write.
         self.assertEqual(1, payload["agent_mux_sequence"])
@@ -166,9 +167,9 @@ class NotifySeamTests(unittest.TestCase):
             seen.append((event_name, kwargs["reason"]))
 
         with mock.patch.object(agent_mux_delivery, "notify_loop", side_effect=capture):
-            run_persistence._notify_agent_mux_loop_started(payload)
-            run_persistence._notify_agent_mux_loop_paused(payload)
-            run_persistence._notify_agent_mux_loop_finished(payload)
+            run_agent_mux_notify._notify_agent_mux_loop_started(payload)
+            run_agent_mux_notify._notify_agent_mux_loop_paused(payload)
+            run_agent_mux_notify._notify_agent_mux_loop_finished(payload)
 
         self.assertEqual(
             [
@@ -182,7 +183,7 @@ class NotifySeamTests(unittest.TestCase):
     def test_the_wait_notifier_binds_a_wait_to_this_runs_projection(self) -> None:
         persistence = run_persistence._RunPersistence(write_state=False)
         payload = _identified_payload()
-        notifier = run_persistence._AgentMuxWaitNotifier(payload, persistence)
+        notifier = run_agent_mux_notify._AgentMuxWaitNotifier(payload, persistence)
         seen: list[dict[str, Any]] = []
 
         def capture(event_name: str, notified: dict[str, Any], **kwargs: Any) -> None:

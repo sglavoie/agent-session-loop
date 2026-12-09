@@ -15,7 +15,7 @@ from .support_asl_redirect_adversarial_base import (
     conversations,
     events,
     mock,
-    redirect_continuation,
+    redirect_continuation_models,
     redirect_store_models,
     redirect_store_requests,
     redirect_store_vocab,
@@ -150,7 +150,7 @@ class MissingHistoryTests(ContinuationTestBase):
         # the count, so a correction with an id the ledger would refuse must be
         # dropped from the resume hint rather than failing the turn -- the worker
         # still reads its words out of the journal.
-        pending = redirect_continuation.PendingRedirect(
+        pending = redirect_continuation_models.PendingRedirect(
             session_id=SESSION_ID,
             harness="codex",
             conversation_id="codex:thread-1",
@@ -167,7 +167,7 @@ class MissingHistoryTests(ContinuationTestBase):
 
     def test_the_resume_hint_is_capped_at_the_ledgers_limit(self) -> None:
         count = conversations.MAX_INTERRUPTED_OPERATIONS + 5
-        pending = redirect_continuation.PendingRedirect(
+        pending = redirect_continuation_models.PendingRedirect(
             session_id=SESSION_ID,
             harness="codex",
             conversation_id="codex:thread-1",

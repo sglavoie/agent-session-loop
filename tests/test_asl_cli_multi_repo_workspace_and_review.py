@@ -14,7 +14,7 @@ from agent_session_loop import (
     plans_registry,
     review,
     review_continuation,
-    review_delta,
+    review_delta_registered,
     review_session_body,
     task_packet,
     verification_models,
@@ -325,10 +325,12 @@ class MultiRepoWorkspaceAndReviewTests(MultiRepoRunnerHelpers, unittest.TestCase
                     f"{alias}\n", encoding="utf-8"
                 )
 
-            delta, fallback = review_delta._compute_registered_review_delta_context(
-                event_path=event_path,
-                plan_dir=plan_dir,
-                workspace=context.workspace,
+            delta, fallback = (
+                review_delta_registered._compute_registered_review_delta_context(
+                    event_path=event_path,
+                    plan_dir=plan_dir,
+                    workspace=context.workspace,
+                )
             )
 
             self.assertIsNone(fallback)
@@ -360,7 +362,7 @@ class MultiRepoWorkspaceAndReviewTests(MultiRepoRunnerHelpers, unittest.TestCase
             )
 
             recovered_delta, recovered_fallback = (
-                review_delta._compute_registered_review_delta_context(
+                review_delta_registered._compute_registered_review_delta_context(
                     event_path=event_path,
                     plan_dir=plan_dir,
                     workspace=context.workspace,

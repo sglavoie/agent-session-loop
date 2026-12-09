@@ -22,7 +22,7 @@ from agent_session_loop import (
     plans_handoff,
     plans_models,
     plans_session_ids,
-    review_session_body,
+    review_session_files,
     run_control,
     run_loop,
     state,
@@ -158,7 +158,7 @@ class AbortTurnOrchestrationTestsBase(unittest.TestCase):
         if enable_mailbox:
             self._activate_mailbox()
         if pending_review:
-            review_session_body.ensure_generated_review_session(
+            review_session_files.ensure_generated_review_session(
                 self.plan_dir, review_harness=str(review_harness)
             )
         if abort_before_run:

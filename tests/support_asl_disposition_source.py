@@ -350,7 +350,7 @@ class DispositionSourceFixture(unittest.TestCase):
         """The disposition a dispatch branch selects, written out or named.
 
         Not every branch compares against a literal: the redirected one selects
-        ``redirect_continuation.DISPOSITION_REDIRECTED``, because the value is
+        ``redirect_continuation_models.DISPOSITION_REDIRECTED``, because the value is
         shared with the module that produces it. Reading only literals would
         drop that branch from every structural check in this class -- not fail
         them, *drop* it -- so the one branch that ends a turn by force-stopping a

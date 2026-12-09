@@ -17,6 +17,7 @@ from agent_session_loop import (
     review,
     review_session_body,
     review_session_contract,
+    review_session_files,
     state,
 )
 from tests.support import (
@@ -76,7 +77,7 @@ class GeneratedReviewReplayTests(unittest.TestCase):
         self._write_replay_plan()
 
         first = review_session_contract._broad_review_verification_checks(self.plan_dir)
-        review_session_body.ensure_generated_review_session(
+        review_session_files.ensure_generated_review_session(
             self.plan_dir, review_harness="claude"
         )
         second = review_session_contract._broad_review_verification_checks(

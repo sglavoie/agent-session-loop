@@ -16,6 +16,7 @@ from agent_session_loop import (
     commit_settlement,
     events,
     readiness_gate,
+    run_agent_mux_notify,
     run_persistence,
     run_termination,
     turn_execution_protocols,
@@ -62,11 +63,15 @@ class AgentMuxNotificationIntegrationTestsPart2(
                 ) as run,
             ):
                 for _ in range(3):
-                    run_persistence._notify_agent_mux_loop_started(payload, persistence)
+                    run_agent_mux_notify._notify_agent_mux_loop_started(
+                        payload, persistence
+                    )
                 self.assertEqual(1, run.call_count)
                 self.assertEqual(1, payload["agent_mux_sequence"])
                 payload["run_id"] = "new-run"
-                run_persistence._notify_agent_mux_loop_started(payload, persistence)
+                run_agent_mux_notify._notify_agent_mux_loop_started(
+                    payload, persistence
+                )
                 self.assertEqual(2, run.call_count)
             self.assertEqual("new-run", payload["agent_mux_degradation"]["run_id"])
             self.assertEqual(reason, payload["agent_mux_degradation"]["reason"])
@@ -109,7 +114,9 @@ class AgentMuxNotificationIntegrationTestsPart2(
                     agent_mux_delivery.subprocess, "run", return_value=completed
                 ) as run,
             ):
-                run_persistence._notify_agent_mux_loop_started(payload, persistence)
+                run_agent_mux_notify._notify_agent_mux_loop_started(
+                    payload, persistence
+                )
                 turn_execution_protocols.notify_turn_started(
                     payload, active_turn, persistence
                 )
@@ -119,8 +126,10 @@ class AgentMuxNotificationIntegrationTestsPart2(
                 turn_execution_protocols.notify_turn_finished(
                     payload, active_turn, persistence
                 )
-                run_persistence._notify_agent_mux_loop_paused(payload, persistence)
-                run_persistence._notify_agent_mux_loop_finished(payload, persistence)
+                run_agent_mux_notify._notify_agent_mux_loop_paused(payload, persistence)
+                run_agent_mux_notify._notify_agent_mux_loop_finished(
+                    payload, persistence
+                )
 
             events_seen = [call.args[0][-1] for call in run.call_args_list]
             self.assertEqual(
@@ -213,7 +222,9 @@ class AgentMuxNotificationIntegrationTestsPart2(
                     agent_mux_delivery, "retry_sleep", return_value=None
                 ) as retry_sleep,
             ):
-                run_persistence._notify_agent_mux_loop_finished(payload, persistence)
+                run_agent_mux_notify._notify_agent_mux_loop_finished(
+                    payload, persistence
+                )
 
             self.assertEqual(3, run.call_count)
             retry_sleep.assert_has_calls([mock.call(0.1), mock.call(0.3)])
@@ -274,7 +285,7 @@ class AgentMuxNotificationIntegrationTestsPart2(
                     agent_mux_delivery.subprocess, "run", return_value=duplicate
                 ) as run,
             ):
-                run_persistence._notify_agent_mux_loop_finished(
+                run_agent_mux_notify._notify_agent_mux_loop_finished(
                     payload, run_persistence._RunPersistence()
                 )
             run.assert_called_once()
@@ -308,7 +319,7 @@ class AgentMuxNotificationIntegrationTestsPart2(
                     agent_mux_delivery.subprocess, "run", return_value=permanent
                 ) as run,
             ):
-                run_persistence._notify_agent_mux_loop_finished(
+                run_agent_mux_notify._notify_agent_mux_loop_finished(
                     payload, run_persistence._RunPersistence()
                 )
             run.assert_called_once()
@@ -343,8 +354,12 @@ class AgentMuxNotificationIntegrationTestsPart2(
                     side_effect=[unsupported, legacy, legacy],
                 ) as run,
             ):
-                run_persistence._notify_agent_mux_loop_started(payload, persistence)
-                run_persistence._notify_agent_mux_loop_finished(payload, persistence)
+                run_agent_mux_notify._notify_agent_mux_loop_started(
+                    payload, persistence
+                )
+                run_agent_mux_notify._notify_agent_mux_loop_finished(
+                    payload, persistence
+                )
 
             self.assertEqual(3, run.call_count)
             self.assertIn("--strict", run.call_args_list[0].args[0])
@@ -394,7 +409,7 @@ class AgentMuxNotificationIntegrationTestsPart2(
                 ) as run,
                 mock.patch.object(agent_mux_delivery, "retry_sleep", return_value=None),
             ):
-                run_persistence._notify_agent_mux_loop_finished(
+                run_agent_mux_notify._notify_agent_mux_loop_finished(
                     payload, run_persistence._RunPersistence()
                 )
             self.assertEqual(3, run.call_count)
@@ -493,7 +508,7 @@ class AgentMuxNotificationIntegrationTestsPart2(
                 ),
                 mock.patch.object(agent_mux_delivery.subprocess, "run") as run,
             ):
-                run_persistence._notify_agent_mux_loop(
+                run_agent_mux_notify._notify_agent_mux_loop(
                     agent_mux_delivery.TURN_HEARTBEAT_EVENT,
                     payload,
                     reason=agent_mux_delivery.TURN_HEARTBEAT_REASON,
@@ -518,7 +533,9 @@ class AgentMuxNotificationIntegrationTestsPart2(
                 ),
                 mock.patch.object(agent_mux_delivery.subprocess, "run") as run,
             ):
-                run_persistence._notify_agent_mux_loop_finished(payload, persistence)
+                run_agent_mux_notify._notify_agent_mux_loop_finished(
+                    payload, persistence
+                )
 
             run.assert_not_called()
             self.assertEqual(1, payload["agent_mux_sequence"])

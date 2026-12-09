@@ -23,7 +23,7 @@ from agent_session_loop import (
     mailbox_appenders,
     mailbox_leases,
     mailbox_vocabulary,
-    run_persistence,
+    run_agent_mux_notify,
     state,
 )
 from agent_session_loop import run_coordination_constants as wait_budgets
@@ -140,7 +140,7 @@ class MailboxWaitLifecycleTests(rfs.ReplyResumeFlowCase):
                     side_effect=fake_run_harness,
                 ),
                 mock.patch.object(
-                    run_persistence, "_notify_agent_mux_loop_paused"
+                    run_agent_mux_notify, "_notify_agent_mux_loop_paused"
                 ) as notify_paused,
             ):
                 code, out, _err = self._run_capture(args)
@@ -439,7 +439,7 @@ class MailboxWaitLifecycleTests(rfs.ReplyResumeFlowCase):
             self.assertEqual(
                 {
                     "question_id": question.id,
-                    "question_preview": run_persistence._question_preview(
+                    "question_preview": run_agent_mux_notify._question_preview(
                         question.text
                     ),
                 },

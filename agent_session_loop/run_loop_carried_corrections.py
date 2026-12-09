@@ -13,7 +13,7 @@ from . import (
     plans_payloads,
     redirect_ack_annotate,
     redirect_ack_carry,
-    redirect_continuation,
+    redirect_continuation_models,
     redirect_recovery,
     redirect_store_models,
 )
@@ -25,7 +25,7 @@ def _carried_corrections(
     *,
     plan_dir: Path,
     state_dir_arg: str | Path | None,
-    pending: redirect_continuation.PendingRedirect | None,
+    pending: redirect_continuation_models.PendingRedirect | None,
     session_id: str,
     turn_index: int,
     harness: str,

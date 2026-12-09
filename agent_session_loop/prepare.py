@@ -21,6 +21,9 @@ The stages live in the ``prepare_*`` modules:
   results.
 - ``prepare_structure`` / ``prepare_baseline`` / ``prepare_commands`` /
   ``prepare_rebind`` / ``prepare_results``: the remaining stages and records.
+- ``prepare_run`` / ``prepare_repair_loop`` / ``prepare_finalize``: the shared
+  run state, the validate-then-repair loop, and the baseline and preflight
+  stages that close the run.
 - ``prepare_cli``: argparse handlers and output rendering.
 """
 
@@ -28,58 +31,34 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-from typing import Any
 
 from . import (
     authoring_parse,
     authoring_source_models,
-    contracts,
-    harnesses,
     plans_registry,
-    preflight,
-    preflight_cli,
-    repository_intent,
 )
 from .plans_errors import PlanError
 from .plans_files import canonicalize_path, read_input_text
 from .plans_snapshot import inspect_plan
-from .prepare_baseline import _run_baseline_stage
-from .prepare_commands import _format_resume_command, _format_run_command
+from .prepare_commands import _format_resume_command
 from .prepare_contract_repair import (
     DEFAULT_CONTRACT_REPAIR_ROUNDS,
     ContractRepairer,
     ContractRepairPacket,
     launch_contract_repair,
-    problem_signature,
-    run_contract_repair,
 )
-from .prepare_corrections import CorrectionOutcome
+from .prepare_finalize import finish_prepare
 from .prepare_models import (
-    CONTRACT_PROBLEM_CATEGORY,
-    CONTRACT_REPAIR_DECISION_CATEGORY,
-    CORRECTION_ALREADY_APPLIED,
-    CORRECTION_APPLIED,
-    CORRECTION_BLOCKED,
     DEFAULT_VALIDATION_BATCH_SIZE,
     DEFAULT_VALIDATOR_HEARTBEAT_SECONDS,
     DEFAULT_VALIDATOR_JOBS,
     DEFAULT_VALIDATOR_TIMEOUT_SECONDS,
-    REPOSITORY_AMBIGUITY_ISSUE,
-    RepositoryRegistryRequiredError,
 )
 from .prepare_rebind import _prepare_workspace_rebind, _workspace_rebind_summary
+from .prepare_repair_loop import run_validation_loop
 from .prepare_results import (
-    PREPARE_EXIT_REASON_BASELINE_UNSATISFIED,
     PREPARE_EXIT_REASON_NEEDS_PLAN_ITERATION,
-    PREPARE_EXIT_REASON_NOT_LOOP_READY,
-    PREPARE_EXIT_REASON_OK,
-    PREPARE_EXIT_REASON_REGISTRY_REQUIRED,
-    PREPARE_EXIT_REASON_VALIDATION_FAILED,
     PREPARE_STAGE_AUTHORING,
-    PREPARE_STAGE_BASELINE,
-    PREPARE_STAGE_CORRECTIONS,
-    PREPARE_STAGE_PREFLIGHT,
-    PREPARE_STAGE_REPAIR,
     PREPARE_STAGE_STRUCTURE,
     PREPARE_STAGE_VALIDATION,
     PREPARE_STEP_FAILED,
@@ -89,15 +68,10 @@ from .prepare_results import (
     PrepareResult,
     PrepareStep,
 )
+from .prepare_run import PrepareRun
 from .prepare_structure import (
     _author_plan_directory,
-    _refresh_draft_readiness,
     _structure_blockers,
-)
-from .prepare_validation_stage import (
-    _contract_problem_findings,
-    _repository_ambiguity_findings,
-    _run_validation_stage,
 )
 from .prepare_validation_store import ensure_plan_metadata
 from .prepare_validation_support import _positive_validator_control
@@ -339,191 +313,32 @@ def prepare_plan(
         ),
     )
 
-    def _failed(
-        reason: str,
-        *,
-        corrections: tuple[CorrectionOutcome, ...] = (),
-        baseline_summary: dict[str, Any] | None = None,
-    ) -> PrepareResult:
-        _refresh_draft_readiness(plan_dir)
-        return PrepareResult(
-            ok=False,
-            reason=reason,
-            plan_dir=plan_dir,
-            source_path=source_path,
-            session_ids=session_ids,
-            steps=tuple(steps),
-            blockers=tuple(blockers),
-            corrections=corrections,
-            baseline=baseline_summary,
-            resume_command=resume_command,
-            workspace=workspace_summary,
-        )
+    run = PrepareRun(
+        plan_dir=plan_dir,
+        source_path=source_path,
+        session_ids=session_ids,
+        steps=steps,
+        blockers=blockers,
+        resume_command=resume_command,
+        workspace_summary=workspace_summary,
+    )
 
-    repair_round = 0
-    previous_signature: frozenset[tuple[str, str]] | None = None
-    while True:
-        try:
-            aggregate, newly_validated, corrections = _run_validation_stage(
-                plan_dir,
-                session_ids,
-                codebase_root=str(canonical_cwd),
-                validator=selected_validator,
-                batch_size=batch_size,
-                validator_harness=validator_harness,
-                validator_model=validator_model,
-                validator_effort=validator_effort,
-                validator_jobs=validator_jobs,
-                validator_heartbeat=validator_heartbeat,
-            )
-        except RepositoryRegistryRequiredError as error:
-            blockers.append(
-                PrepareBlocker(
-                    stage=PREPARE_STAGE_VALIDATION,
-                    category=repository_intent.REASON_REPOSITORY_REGISTRY_REQUIRED,
-                    message=str(error),
-                )
-            )
-            steps.append(
-                PrepareStep(PREPARE_STAGE_VALIDATION, PREPARE_STEP_FAILED, str(error))
-            )
-            return _failed(PREPARE_EXIT_REASON_REGISTRY_REQUIRED)
-        except (PlanError, harnesses.HarnessError) as error:
-            blockers.append(
-                PrepareBlocker(stage=PREPARE_STAGE_VALIDATION, message=str(error))
-            )
-            steps.append(
-                PrepareStep(PREPARE_STAGE_VALIDATION, PREPARE_STEP_FAILED, str(error))
-            )
-            return _failed(PREPARE_EXIT_REASON_VALIDATION_FAILED)
-        ambiguity_findings = _repository_ambiguity_findings(aggregate)
-        if ambiguity_findings:
-            for session_id, issue in ambiguity_findings:
-                blockers.append(
-                    PrepareBlocker(
-                        stage=PREPARE_STAGE_VALIDATION,
-                        session_id=session_id,
-                        category=REPOSITORY_AMBIGUITY_ISSUE,
-                        message=issue.summary,
-                    )
-                )
-            detail = (
-                f"{len(ambiguity_findings)} ambiguous unqualified repository "
-                "path claim(s) require plan correction"
-            )
-            steps.append(
-                PrepareStep(PREPARE_STAGE_VALIDATION, PREPARE_STEP_FAILED, detail)
-            )
-            return _failed(
-                PREPARE_EXIT_REASON_VALIDATION_FAILED, corrections=corrections
-            )
-        contract_problem_findings = _contract_problem_findings(aggregate)
-        if (
-            contract_problem_findings
-            and selected_repairer is not None
-            and repair_round < repair_rounds
-        ):
-            signature = problem_signature(contract_problem_findings)
-            if signature != previous_signature:
-                previous_signature = signature
-                repair_round += 1
-                try:
-                    outcome = run_contract_repair(
-                        plan_dir,
-                        contract_problem_findings,
-                        codebase_root=canonical_cwd,
-                        round_number=repair_round,
-                        repairer=selected_repairer,
-                    )
-                except (PlanError, harnesses.HarnessError) as error:
-                    steps.append(
-                        PrepareStep(
-                            PREPARE_STAGE_REPAIR,
-                            PREPARE_STEP_FAILED,
-                            f"round {repair_round}: {error}",
-                        )
-                    )
-                else:
-                    if outcome.needs_decision:
-                        for decision in outcome.needs_decision:
-                            blockers.append(
-                                PrepareBlocker(
-                                    stage=PREPARE_STAGE_REPAIR,
-                                    session_id=decision.session_id,
-                                    category=CONTRACT_REPAIR_DECISION_CATEGORY,
-                                    message=decision.question,
-                                )
-                            )
-                        steps.append(
-                            PrepareStep(
-                                PREPARE_STAGE_REPAIR,
-                                PREPARE_STEP_FAILED,
-                                (
-                                    f"round {repair_round}: "
-                                    f"{len(outcome.needs_decision)} problem(s) "
-                                    "need the plan owner's decision"
-                                ),
-                            )
-                        )
-                        return _failed(
-                            PREPARE_EXIT_REASON_VALIDATION_FAILED,
-                            corrections=corrections,
-                        )
-                    if outcome.changed_files:
-                        steps.append(
-                            PrepareStep(
-                                PREPARE_STAGE_REPAIR,
-                                PREPARE_STEP_OK,
-                                (
-                                    f"round {repair_round}: "
-                                    f"{len(contract_problem_findings)} "
-                                    "contract problem(s) answered by editing "
-                                    + ", ".join(outcome.changed_files)
-                                    + "; revalidating (the source plan is "
-                                    "unchanged)"
-                                ),
-                            )
-                        )
-                        continue
-                    steps.append(
-                        PrepareStep(
-                            PREPARE_STAGE_REPAIR,
-                            PREPARE_STEP_FAILED,
-                            f"round {repair_round}: the repair changed no file",
-                        )
-                    )
-            else:
-                steps.append(
-                    PrepareStep(
-                        PREPARE_STAGE_REPAIR,
-                        PREPARE_STEP_FAILED,
-                        "the same contract problems remained after the last repair",
-                    )
-                )
-        if contract_problem_findings:
-            for session_id, problem in contract_problem_findings:
-                blockers.append(
-                    PrepareBlocker(
-                        stage=PREPARE_STAGE_VALIDATION,
-                        session_id=session_id,
-                        category=CONTRACT_PROBLEM_CATEGORY,
-                        message=f"{problem.message}: {problem.suggested_fix}",
-                    )
-                )
-            steps.append(
-                PrepareStep(
-                    PREPARE_STAGE_VALIDATION,
-                    PREPARE_STEP_FAILED,
-                    (
-                        f"{len(contract_problem_findings)} completion-contract "
-                        "problem(s) require repair and revalidation"
-                    ),
-                )
-            )
-            return _failed(
-                PREPARE_EXIT_REASON_VALIDATION_FAILED, corrections=corrections
-            )
-        break
+    loop_result = run_validation_loop(
+        run,
+        canonical_cwd=canonical_cwd,
+        validator=selected_validator,
+        repairer=selected_repairer,
+        repair_rounds=repair_rounds,
+        batch_size=batch_size,
+        validator_harness=validator_harness,
+        validator_model=validator_model,
+        validator_effort=validator_effort,
+        validator_jobs=validator_jobs,
+        validator_heartbeat=validator_heartbeat,
+    )
+    if isinstance(loop_result, PrepareResult):
+        return loop_result
+    _aggregate, newly_validated, corrections = loop_result
     validation_detail = (
         f"{newly_validated} session(s) validated"
         if newly_validated
@@ -537,143 +352,14 @@ def prepare_plan(
         )
     )
 
-    ensure_plan_metadata(plan_dir, canonical_cwd)
-    verification_context = VerificationContext.from_plan(plan_dir, canonical_cwd)
-    workspace_summary = (
-        _workspace_rebind_summary(
-            verification_context.root,
-            verification_context.workspace.registry,
-            resolved=verification_context.workspace,
-        )
-        if verification_context.workspace is not None
-        else None
-    )
-
-    applied = sum(1 for o in corrections if o.status == CORRECTION_APPLIED)
-    already = sum(1 for o in corrections if o.status == CORRECTION_ALREADY_APPLIED)
-    blocked = sum(1 for o in corrections if o.status == CORRECTION_BLOCKED)
-    steps.append(
-        PrepareStep(
-            PREPARE_STAGE_CORRECTIONS,
-            PREPARE_STEP_OK,
-            f"{applied} applied, {already} already applied, {blocked} blocked",
-        )
-    )
-    _refresh_draft_readiness(plan_dir)
-
-    contracts_by_session = {
-        sid: contracts.read_completion_contract(plan_dir, sid) for sid in session_ids
-    }
-    baseline_summary = _run_baseline_stage(
-        plan_dir, verification_context, contracts_by_session
-    )
-    if baseline_summary["unsatisfied"]:
-        for entry in baseline_summary["unsatisfied"]:
-            blockers.append(
-                PrepareBlocker(
-                    stage=PREPARE_STAGE_BASELINE,
-                    session_id=entry["session_id"],
-                    message=(
-                        f"check {entry['name']!r} expected "
-                        f"{entry['expectation']!r}, got {entry['status']!r}: "
-                        f"{entry['detail']}"
-                    ),
-                )
-            )
-        steps.append(
-            PrepareStep(
-                PREPARE_STAGE_BASELINE,
-                PREPARE_STEP_FAILED,
-                (
-                    f"{len(baseline_summary['unsatisfied'])} of "
-                    f"{baseline_summary['check_count']} baseline check(s) "
-                    "unsatisfied"
-                ),
-            )
-        )
-        return _failed(
-            PREPARE_EXIT_REASON_BASELINE_UNSATISFIED,
-            corrections=corrections,
-            baseline_summary=baseline_summary,
-        )
-    if baseline_summary["check_count"] == 0:
-        baseline_detail = "no checks declare a baseline expectation"
-    else:
-        baseline_detail = (
-            f"{baseline_summary['check_count']} baseline check(s) satisfied"
-        )
-        if baseline_summary["reused"]:
-            baseline_detail += " (cached evidence reused)"
-    steps.append(PrepareStep(PREPARE_STAGE_BASELINE, PREPARE_STEP_OK, baseline_detail))
-
-    report = preflight.run_preflight(plan_dir, cwd=canonical_cwd, state_dir=state_dir)
-    mark_blockers = preflight_cli._mark_loop_ready_blockers(report)
-    if mark_blockers:
-        for finding in mark_blockers:
-            blockers.append(
-                PrepareBlocker(
-                    stage=PREPARE_STAGE_PREFLIGHT,
-                    category=finding.category,
-                    session_id=finding.session_id or None,
-                    message=finding.message,
-                )
-            )
-        steps.append(
-            PrepareStep(
-                PREPARE_STAGE_PREFLIGHT,
-                PREPARE_STEP_FAILED,
-                preflight_cli._mark_loop_ready_refusal_message(mark_blockers),
-            )
-        )
-        return _failed(
-            PREPARE_EXIT_REASON_NOT_LOOP_READY,
-            corrections=corrections,
-            baseline_summary=baseline_summary,
-        )
-    marked, mark_error = preflight_cli._mark_loop_ready(report)
-    if not marked:
-        blockers.append(
-            PrepareBlocker(
-                stage=PREPARE_STAGE_PREFLIGHT,
-                message=mark_error or "could not mark the plan loop-ready",
-            )
-        )
-        steps.append(
-            PrepareStep(
-                PREPARE_STAGE_PREFLIGHT,
-                PREPARE_STEP_FAILED,
-                mark_error or "could not mark the plan loop-ready",
-            )
-        )
-        return _failed(
-            PREPARE_EXIT_REASON_NOT_LOOP_READY,
-            corrections=corrections,
-            baseline_summary=baseline_summary,
-        )
-    steps.append(
-        PrepareStep(PREPARE_STAGE_PREFLIGHT, PREPARE_STEP_OK, "plan marked loop-ready")
-    )
-
-    return PrepareResult(
-        ok=True,
-        reason=PREPARE_EXIT_REASON_OK,
-        plan_dir=plan_dir,
-        source_path=source_path,
-        session_ids=session_ids,
-        steps=tuple(steps),
-        blockers=tuple(blockers),
+    return finish_prepare(
+        run,
         corrections=corrections,
-        baseline=baseline_summary,
-        marked_loop_ready=True,
-        run_command=_format_run_command(
-            plan_dir,
-            cwd=canonical_cwd,
-            harness_name=harness,
-            harness_model=harness_model,
-            spark=spark,
-            review_harness=review_harness,
-            review_harness_model=review_harness_model,
-        ),
-        resume_command=resume_command,
-        workspace=workspace_summary,
+        canonical_cwd=canonical_cwd,
+        state_dir=state_dir,
+        harness=harness,
+        harness_model=harness_model,
+        spark=spark,
+        review_harness=review_harness,
+        review_harness_model=review_harness_model,
     )

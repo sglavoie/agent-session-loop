@@ -12,6 +12,7 @@ from agent_session_loop import (
     review_delta,
     review_guard,
     review_session_body,
+    review_session_files,
 )
 from tests.review_lifecycle_mutating_claude import MutatingFakeClaudeMixin
 from tests.support import (
@@ -66,7 +67,7 @@ class RunReviewMutationGuardTests(MutatingFakeClaudeMixin):
         self.assertIsNone(fallback_reason)
         # The prior run wrote its delta review against a clean tree, then died
         # before executing it.
-        review_session, created = review_session_body.ensure_generated_review_session(
+        review_session, created = review_session_files.ensure_generated_review_session(
             self.plan_dir, review_harness="claude", delta=delta
         )
         self.assertTrue(created)

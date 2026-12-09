@@ -22,7 +22,7 @@ from agent_session_loop import (
     mailbox_leases,
     pause_policy,
     plans_handoff,
-    review_session_body,
+    review_session_files,
     run_coordination_mailbox_wait,
     run_loop,
     state_locks,
@@ -81,7 +81,7 @@ class ReviewGuardFailedTurnOutcomeTests(unittest.TestCase):
                 )
             },
         )
-        self.review_session = review_session_body.ensure_generated_review_session(
+        self.review_session = review_session_files.ensure_generated_review_session(
             self.plan_dir, review_harness="claude"
         )[0]
 

@@ -14,6 +14,7 @@ from agent_session_loop import (
     agent_mux_projection,
     durability,
     process_tree,
+    run_agent_mux_notify,
     run_persistence,
 )
 
@@ -203,8 +204,8 @@ class DurableStateWriteTests(unittest.TestCase):
     def test_the_lifecycle_sequence_advances_independently(self) -> None:
         payload = self._payload(active_turn=_turn())
         persistence = run_persistence._RunPersistence(append_events=False)
-        first = run_persistence._allocate_agent_mux_sequence(payload, persistence)
-        second = run_persistence._allocate_agent_mux_sequence(payload, persistence)
+        first = run_agent_mux_notify._allocate_agent_mux_sequence(payload, persistence)
+        second = run_agent_mux_notify._allocate_agent_mux_sequence(payload, persistence)
         persistence.write_state(payload)
         record = self._read()
         self.assertEqual([1, 2], [first, second])

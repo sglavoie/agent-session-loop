@@ -12,7 +12,7 @@ from agent_session_loop import (
     events,
     review,
     review_continuation,
-    review_delta,
+    review_delta_registered,
     review_session_body,
     verification_models,
 )
@@ -121,7 +121,7 @@ class RegisteredScopeIsAllOrNothingTests(unittest.TestCase):
         return git_stdout(self.repositories[alias], "rev-parse", "HEAD")
 
     def _compute(self) -> tuple[dict[str, Any] | None, str | None]:
-        return review_delta._compute_registered_review_delta_context(
+        return review_delta_registered._compute_registered_review_delta_context(
             event_path=self.event_path,
             plan_dir=self.plan_dir,
             workspace=self.workspace,

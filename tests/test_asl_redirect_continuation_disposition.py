@@ -15,7 +15,7 @@ from agent_session_loop import (
     handoff_guards,
     harnesses,
     pause_policy,
-    redirect_continuation,
+    redirect_continuation_models,
     redirect_store_validation,
     workspaces,
 )
@@ -34,8 +34,8 @@ class PendingRedirectTests(unittest.TestCase):
 
     def accepted(
         self, operation_id: str = "op-1", *, feedback: str = FEEDBACK
-    ) -> redirect_continuation.AcceptedRedirect:
-        return redirect_continuation.AcceptedRedirect(
+    ) -> redirect_continuation_models.AcceptedRedirect:
+        return redirect_continuation_models.AcceptedRedirect(
             operation_id=operation_id,
             target=target(),
             accepted_at=clock.utc_iso_now(),
@@ -44,7 +44,7 @@ class PendingRedirectTests(unittest.TestCase):
         )
 
     def test_a_turn_that_accepted_nothing_carries_the_previous_correction(self) -> None:
-        previous = redirect_continuation.PendingRedirect.after_turn(
+        previous = redirect_continuation_models.PendingRedirect.after_turn(
             (self.accepted(),),
             session_id=SESSION_ID,
             harness="codex",
@@ -52,7 +52,7 @@ class PendingRedirectTests(unittest.TestCase):
             turn_index=1,
         )
 
-        unchanged = redirect_continuation.PendingRedirect.after_turn(
+        unchanged = redirect_continuation_models.PendingRedirect.after_turn(
             (),
             session_id=SESSION_ID,
             harness="codex",
@@ -63,7 +63,7 @@ class PendingRedirectTests(unittest.TestCase):
 
         self.assertIs(previous, unchanged)
         self.assertIsNone(
-            redirect_continuation.PendingRedirect.after_turn(
+            redirect_continuation_models.PendingRedirect.after_turn(
                 (),
                 session_id=SESSION_ID,
                 harness="codex",
@@ -75,7 +75,7 @@ class PendingRedirectTests(unittest.TestCase):
     def test_a_second_correction_extends_the_lineage_rather_than_restarting_it(
         self,
     ) -> None:
-        first = redirect_continuation.PendingRedirect.after_turn(
+        first = redirect_continuation_models.PendingRedirect.after_turn(
             (self.accepted("op-1"),),
             session_id=SESSION_ID,
             harness="codex",
@@ -83,7 +83,7 @@ class PendingRedirectTests(unittest.TestCase):
             turn_index=1,
         )
 
-        second = redirect_continuation.PendingRedirect.after_turn(
+        second = redirect_continuation_models.PendingRedirect.after_turn(
             (self.accepted("op-2", feedback="and rerun the check"),),
             session_id=SESSION_ID,
             harness="codex",
@@ -104,7 +104,7 @@ class PendingRedirectTests(unittest.TestCase):
         self.assertEqual(2, second.predecessor_turn_index)
 
     def test_a_correction_from_another_session_starts_its_own_lineage(self) -> None:
-        first = redirect_continuation.PendingRedirect.after_turn(
+        first = redirect_continuation_models.PendingRedirect.after_turn(
             (self.accepted("op-1"),),
             session_id=SESSION_ID,
             harness="codex",
@@ -112,7 +112,7 @@ class PendingRedirectTests(unittest.TestCase):
             turn_index=1,
         )
 
-        other = redirect_continuation.PendingRedirect.after_turn(
+        other = redirect_continuation_models.PendingRedirect.after_turn(
             (self.accepted("op-2"),),
             session_id="2",
             harness="claude",
@@ -126,7 +126,7 @@ class PendingRedirectTests(unittest.TestCase):
         self.assertEqual(("op-2",), other.operation_ids)
 
     def test_one_correction_is_folded_once(self) -> None:
-        folded = redirect_continuation.PendingRedirect.after_turn(
+        folded = redirect_continuation_models.PendingRedirect.after_turn(
             (self.accepted("op-1"), self.accepted("op-1")),
             session_id=SESSION_ID,
             harness="codex",
@@ -139,7 +139,7 @@ class PendingRedirectTests(unittest.TestCase):
         self.assertEqual(len(FEEDBACK.encode()), folded.feedback_bytes)
 
     def test_the_words_never_leave_the_journal(self) -> None:
-        pending = redirect_continuation.PendingRedirect.after_turn(
+        pending = redirect_continuation_models.PendingRedirect.after_turn(
             (self.accepted(),),
             session_id=SESSION_ID,
             harness="codex",
@@ -159,7 +159,7 @@ class PendingRedirectTests(unittest.TestCase):
         # The journal's id rule is broader than the ledger's, and a correction
         # whose identifier the ledger cannot store is still a correction: the
         # worker reads its words out of the journal either way.
-        pending = redirect_continuation.PendingRedirect(
+        pending = redirect_continuation_models.PendingRedirect(
             session_id=SESSION_ID,
             harness="codex",
             conversation_id="conv-1",
@@ -177,7 +177,7 @@ class PendingRedirectTests(unittest.TestCase):
             f"op-{index}"
             for index in range(conversations.MAX_INTERRUPTED_OPERATIONS + 5)
         )
-        pending = redirect_continuation.PendingRedirect(
+        pending = redirect_continuation_models.PendingRedirect(
             session_id=SESSION_ID,
             harness="codex",
             conversation_id="conv-1",
@@ -221,7 +221,7 @@ class DispositionTests(unittest.TestCase):
             "control": None,
         }
         record.update(overrides)
-        return {redirect_continuation.TURN_PAYLOAD_KEY: record}
+        return {redirect_continuation_models.TURN_PAYLOAD_KEY: record}
 
     def result(self, **overrides: Any) -> harnesses.HarnessResult:
         values: dict[str, Any] = {
@@ -235,12 +235,14 @@ class DispositionTests(unittest.TestCase):
         return harnesses.HarnessResult(**values)
 
     def test_an_acceptance_makes_the_turn_redirected(self) -> None:
-        self.assertTrue(redirect_continuation.turn_was_redirected(self.payload()))
+        self.assertTrue(
+            redirect_continuation_models.turn_was_redirected(self.payload())
+        )
 
     def test_a_turn_with_no_gate_record_is_not_redirected(self) -> None:
-        self.assertFalse(redirect_continuation.turn_was_redirected({}))
+        self.assertFalse(redirect_continuation_models.turn_was_redirected({}))
         self.assertFalse(
-            redirect_continuation.turn_was_redirected({"redirect": "nonsense"})
+            redirect_continuation_models.turn_was_redirected({"redirect": "nonsense"})
         )
 
     def test_a_refusal_alone_is_not_a_redirect(self) -> None:
@@ -249,7 +251,7 @@ class DispositionTests(unittest.TestCase):
             refused=[{"operation_id": "op-1", "reason": "turn-already-settled"}],
         )
 
-        self.assertFalse(redirect_continuation.turn_was_redirected(payload))
+        self.assertFalse(redirect_continuation_models.turn_was_redirected(payload))
 
     def disposition(self, result: harnesses.HarnessResult, **overrides: Any):
         return handoff_guards._terminating_result_disposition(
@@ -260,13 +262,13 @@ class DispositionTests(unittest.TestCase):
         # A redirect arms the same abort signal an operator stop does, so the
         # result cannot tell them apart and the record has to.
         self.assertEqual(
-            redirect_continuation.DISPOSITION_REDIRECTED,
+            redirect_continuation_models.DISPOSITION_REDIRECTED,
             self.disposition(self.result()),
         )
 
     def test_a_redirect_outranks_a_timeout(self) -> None:
         self.assertEqual(
-            redirect_continuation.DISPOSITION_REDIRECTED,
+            redirect_continuation_models.DISPOSITION_REDIRECTED,
             self.disposition(
                 self.result(returncode=124, aborted=False, timed_out=True)
             ),
@@ -274,7 +276,7 @@ class DispositionTests(unittest.TestCase):
 
     def test_a_worker_that_finished_inside_the_window_is_still_redirected(self) -> None:
         self.assertEqual(
-            redirect_continuation.DISPOSITION_REDIRECTED,
+            redirect_continuation_models.DISPOSITION_REDIRECTED,
             self.disposition(self.result(returncode=0, aborted=False)),
         )
 

@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from . import external_write_evidence, workspace_evidence_bases
+from . import external_write_evidence, run_agent_mux_notify, workspace_evidence_bases
 
 # ruff: noqa: F403, F405
 from .run_termination_shared import *
@@ -415,4 +415,4 @@ def _pause_run(
                 ),
             },
         )
-    run_persistence._notify_agent_mux_loop_paused(payload, persistence)
+    run_agent_mux_notify._notify_agent_mux_loop_paused(payload, persistence)

@@ -114,8 +114,8 @@ class AuthorizedFreshStartTests(ContinuationTestBase):
 class AuthorizationContainmentTests(unittest.TestCase):
     """The three replay surfaces the one-use flag is kept out of."""
 
-    def flag(self) -> run_flags.RunFlag:
-        for flag in run_flags.RUN_FLAG_SPEC:
+    def flag(self) -> run_flag_spec.RunFlag:
+        for flag in run_flag_spec.RUN_FLAG_SPEC:
             if flag.dest == "fresh_conversation":
                 return flag
         raise AssertionError("RUN_FLAG_SPEC declares no --fresh-conversation flag")

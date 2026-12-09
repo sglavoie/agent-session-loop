@@ -11,7 +11,7 @@ from agent_session_loop import (
     review,
     review_continuation,
     review_repair,
-    review_session_body,
+    review_session_files,
 )
 from tests.review_cycle_support import RepairCycleFixtures
 from tests.support import (
@@ -75,7 +75,7 @@ class ReviewCycleCrashRecoveryTests(RepairCycleFixtures, unittest.TestCase):
                 self.assertNotEqual(older_fingerprint, eventless_fingerprint)
 
                 eventless_review, created = (
-                    review_session_body.ensure_generated_review_session(
+                    review_session_files.ensure_generated_review_session(
                         self.plan_dir, review_harness="claude"
                     )
                 )
@@ -169,7 +169,7 @@ class ReviewCycleCrashRecoveryTests(RepairCycleFixtures, unittest.TestCase):
                 checked_at="2026-06-19T00:00:00Z",
             ),
         )
-        first_review, created = review_session_body.ensure_generated_review_session(
+        first_review, created = review_session_files.ensure_generated_review_session(
             self.plan_dir, review_harness="claude"
         )
         self.assertTrue(created)

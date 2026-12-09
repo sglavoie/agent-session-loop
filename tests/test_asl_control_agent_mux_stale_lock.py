@@ -22,7 +22,7 @@ from unittest import mock
 from agent_session_loop import (
     agent_mux_delivery,
     plans_files,
-    run_persistence,
+    run_agent_mux_notify,
     state,
     state_locks,
 )
@@ -42,15 +42,15 @@ class AgentMuxSuiteIsolationTests(unittest.TestCase):
             agent_mux_delivery.NOTIFY_OFF,
             os.environ.get(agent_mux_delivery.NOTIFY_ENV_VAR),
         )
-        self.assertFalse(run_persistence._agent_mux_notify_enabled())
+        self.assertFalse(run_agent_mux_notify._agent_mux_notify_enabled())
 
     def test_notify_helpers_short_circuit_under_suite_default(self) -> None:
         with (
             mock.patch.object(agent_mux_delivery.shutil, "which") as which,
             mock.patch.object(agent_mux_delivery.subprocess, "run") as run,
         ):
-            run_persistence._notify_agent_mux_loop_started({"run_id": "run-x"})
-            run_persistence._notify_agent_mux_loop_finished({"run_id": "run-x"})
+            run_agent_mux_notify._notify_agent_mux_loop_started({"run_id": "run-x"})
+            run_agent_mux_notify._notify_agent_mux_loop_finished({"run_id": "run-x"})
 
         which.assert_not_called()
         run.assert_not_called()
