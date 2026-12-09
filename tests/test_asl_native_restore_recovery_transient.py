@@ -111,81 +111,47 @@ class TransientRestoreFailureRunTests(fixtures._NativeRestoreRun):
             conversation_id=RUN_CONVERSATION_ID,
         )
 
-    def _pause(self) -> dict[str, Any]:
-        payload = self.run_loop_once(expect_exit_code=1)
-        self.assertEqual(["codex", "codex"], self.harness_calls)
-        self.assertEqual(
-            [None, RUN_CONVERSATION_ID],
-            self.resumed,
-        )
-        return payload
-
-    def test_the_failed_turn_stops_the_run_without_calling_it_a_refusal(self) -> None:
-        payload = self._pause()
-
-        self.assertTrue(payload["paused"])
-        # A failed turn is a failed turn. What it is not is the one disposition
-        # that spends the conversation, and the pause that asks the operator to
-        # authorize a fresh one is the shape of having spent it.
-        self.assertNotEqual("conversation-recovery-required", payload["reason"])
-        self.assertNotIn(
-            conversation_resume.CONTINUATION_RESTORE_REFUSED,
-            [
-                record.get("disposition")
-                for record in self.events_named(events.CONVERSATION_CONTINUATION_EVENT)
-            ],
-        )
-
-    def test_the_provider_still_says_what_went_wrong(self) -> None:
-        self._pause()
-
-        # Preserving the binding is not the same as swallowing the reason. The
-        # words the provider used are what an operator decides on.
-        self.assertIn(self.REPORTED_WORDS, self.failure.stderr)
-        self.assertIsNone(self.failure.conversation_restore_refused)
-
-    def test_the_conversation_is_still_the_one_a_later_launch_would_resume(
+    def test_failed_restore_preserves_the_conversation_and_pending_correction(
         self,
     ) -> None:
-        self._pause()
+        paused = self.run_loop_once(expect_exit_code=1)
+        with self.subTest("failed turn"):
+            self.assertEqual(["codex", "codex"], self.harness_calls)
+            self.assertEqual([None, RUN_CONVERSATION_ID], self.resumed)
+            self.assertTrue(paused["paused"])
+            self.assertNotEqual("conversation-recovery-required", paused["reason"])
+            self.assertNotIn(
+                conversation_resume.CONTINUATION_RESTORE_REFUSED,
+                [
+                    record.get("disposition")
+                    for record in self.events_named(
+                        events.CONVERSATION_CONTINUATION_EVENT
+                    )
+                ],
+            )
 
-        selection = self._selection()
+        with self.subTest("provider diagnostic"):
+            self.assertIn(self.REPORTED_WORDS, self.failure.stderr)
+            self.assertIsNone(self.failure.conversation_restore_refused)
 
-        self.assertEqual(conversations.SELECTION_RESUMABLE, selection.state)
-        assert selection.reference is not None
-        self.assertEqual(
-            RUN_CONVERSATION_ID,
-            selection.reference.native_id,
-        )
+        with self.subTest("conversation available after pause"):
+            selection = self._selection()
+            self.assertEqual(conversations.SELECTION_RESUMABLE, selection.state)
+            assert selection.reference is not None
+            self.assertEqual(RUN_CONVERSATION_ID, selection.reference.native_id)
 
-    def test_an_ordinary_relaunch_continues_the_exact_conversation(self) -> None:
-        payload = self._repair_after_pause()
+        resumed = self.run_loop_once(run_id=self.REPAIRED_RUN_ID, prepare_plan=False)
+        with self.subTest("ordinary relaunch"):
+            self.assertEqual(
+                [None, RUN_CONVERSATION_ID, RUN_CONVERSATION_ID], self.resumed
+            )
+            self.assertFalse(resumed["paused"])
+            self.assertEqual("complete", self._session_status())
 
-        # The claim in one line: no ``--fresh-conversation``, and the third turn
-        # asked for the same history the second one was refused.
-        self.assertEqual(
-            [
-                None,
-                RUN_CONVERSATION_ID,
-                RUN_CONVERSATION_ID,
-            ],
-            self.resumed,
-        )
-        self.assertFalse(payload["paused"])
-        self.assertEqual("complete", self._session_status())
-
-    def test_the_correction_the_failed_turn_held_is_still_handed_over(self) -> None:
-        self._repair_after_pause()
-
-        # The failing turn never spoke, so the operator's words are still owed --
-        # and they are owed to a turn that is continuing, not starting over.
-        self.assertEqual(["codex", "codex", "codex"], self.harness_calls)
-        self.assertIn(FEEDBACK, self.prompts[2])
-        self.assertTrue(self._request().delivered)
-
-    def _repair_after_pause(self) -> dict[str, Any]:
-        self._pause()
-        return self.run_loop_once(run_id=self.REPAIRED_RUN_ID, prepare_plan=False)
+        with self.subTest("correction delivered"):
+            self.assertEqual(["codex", "codex", "codex"], self.harness_calls)
+            self.assertIn(FEEDBACK, self.prompts[2])
+            self.assertTrue(self._request().delivered)
 
 
 class UnrelatedAbsenceRestoreFailureRunTests(TransientRestoreFailureRunTests):

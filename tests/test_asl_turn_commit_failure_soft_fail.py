@@ -180,63 +180,75 @@ class CommitFailureSoftFailTests(unittest.TestCase):
         """
         payload = self._run("soft-fail-run")
 
-        self.assertEqual(1, self.exit_code)
-        self.assertTrue(payload["paused"])
-        self.assertEqual("commit-failed", payload["reason"])
-        # Stopping with a retry unspent is the failure mode this guards: the
-        # tree check the next session brings sees the failed group's dirt, so it
-        # used to refuse before the last attempt was ever made.
-        self.assertEqual(
-            commit_settlement.MAX_COMMIT_GROUP_RETRIES + 1,
-            len(payload["commit_failures"]),
-        )
-        self.assertEqual([1], payload["completed_sessions"])
-        self.assertEqual(
-            ["complete", "pending"],
-            [
-                session.status
-                for session in plans_snapshot.inspect_plan(self.plan_dir).sessions
-            ],
-        )
-        names = [record["name"] for record in self._records()]
-        self.assertEqual(1, names.count(events.TURN_FINISHED_EVENT))
-        self.assertIn("run_paused", names)
-        # The turn executed, verified, and completed its session; only the
-        # commit of its changes failed, so no guard rejected it.
-        self.assertNotIn(events.TURN_REJECTED_EVENT, names)
+        with self.subTest("worker stopped"):
+            self.assertEqual(1, self.exit_code)
+            self.assertTrue(payload["paused"])
+            self.assertEqual("commit-failed", payload["reason"])
+            # Stopping with a retry unspent is the failure mode this guards: the
+            # tree check the next session brings sees the failed group's dirt, so it
+            # used to refuse before the last attempt was ever made.
+            self.assertEqual(
+                commit_settlement.MAX_COMMIT_GROUP_RETRIES + 1,
+                len(payload["commit_failures"]),
+            )
+            self.assertEqual([1], payload["completed_sessions"])
+            self.assertEqual(
+                ["complete", "pending"],
+                [
+                    session.status
+                    for session in plans_snapshot.inspect_plan(self.plan_dir).sessions
+                ],
+            )
+            names = [record["name"] for record in self._records()]
+            self.assertEqual(1, names.count(events.TURN_FINISHED_EVENT))
+            self.assertIn("run_paused", names)
+            # The turn executed, verified, and completed its session; only the
+            # commit of its changes failed, so no guard rejected it.
+            self.assertNotIn(events.TURN_REJECTED_EVENT, names)
 
-    def test_the_failure_is_recorded_on_the_turn_and_on_the_run(self) -> None:
-        payload = self._run("soft-fail-record-run")
+        with self.subTest("turn and run records"):
+            failures = payload["commit_failures"]
+            self.assertEqual({"session"}, {record["scope"] for record in failures})
+            self.assertEqual({"1"}, {record["session_id"] for record in failures})
+            first = failures[0]
+            self.assertIn("auto-commit failed after session 1", first["message"])
+            self.assertFalse(first["commit"]["success"])
+            self.assertEqual(
+                "session-commit", payload["turns"][0]["session_commit"]["guard"]
+            )
+            self.assertEqual(
+                "commit-failed", payload["turns"][0]["session_commit"]["reason"]
+            )
 
-        failures = payload["commit_failures"]
-        self.assertEqual({"session"}, {record["scope"] for record in failures})
-        self.assertEqual({"1"}, {record["session_id"] for record in failures})
-        first = failures[0]
-        self.assertIn("auto-commit failed after session 1", first["message"])
-        self.assertFalse(first["commit"]["success"])
-        self.assertEqual(
-            "session-commit", payload["turns"][0]["session_commit"]["guard"]
-        )
-        self.assertEqual(
-            "commit-failed", payload["turns"][0]["session_commit"]["reason"]
-        )
+        with self.subTest("persisted unresolved group"):
+            summaries = payload["unresolved_commit_groups"]
+            self.assertEqual({"1"}, {str(row["session_id"]) for row in summaries})
+            self.assertEqual({"session"}, {row["scope"] for row in summaries})
+            self.assertEqual({"SVC"}, {row["failed_alias"] for row in summaries})
+            # The same record reaches the state file the supervisor audit reads.
+            persisted = json.loads(
+                Path(str(payload["state_path"])).read_text(encoding="utf-8")
+            )
+            self.assertEqual(summaries, persisted["unresolved_commit_groups"])
+            self.assertEqual(
+                "SVC",
+                commit_settlement._unresolved_commit_groups(persisted)[0][
+                    "failed_alias"
+                ],
+            )
 
-    def test_an_unresolved_group_is_reported_by_the_run_that_lost_it(self) -> None:
-        payload = self._run("soft-fail-report-run")
-
-        summaries = payload["unresolved_commit_groups"]
-        self.assertEqual({"1"}, {str(row["session_id"]) for row in summaries})
-        self.assertEqual({"session"}, {row["scope"] for row in summaries})
-        self.assertEqual({"SVC"}, {row["failed_alias"] for row in summaries})
-        # The same record reaches the state file the supervisor audit reads.
-        persisted = json.loads(
-            Path(str(payload["state_path"])).read_text(encoding="utf-8")
-        )
-        self.assertEqual(summaries, persisted["unresolved_commit_groups"])
-        self.assertEqual(
-            "SVC",
-            commit_settlement._unresolved_commit_groups(persisted)[0]["failed_alias"],
-        )
+        with self.subTest("retry budget"):
+            # A repository that refuses every time must not turn the session loop
+            # into a commit loop: each group is attempted its budget and no more.
+            by_group: dict[str, int] = {}
+            for record in payload["commit_failures"]:
+                group_id = str(record["group_id"])
+                by_group[group_id] = by_group.get(group_id, 0) + 1
+            self.assertTrue(by_group)
+            for attempts in by_group.values():
+                self.assertLessEqual(
+                    attempts, commit_settlement.MAX_COMMIT_GROUP_RETRIES + 1
+                )
 
     def test_a_transient_failure_heals_at_the_next_commit_boundary(self) -> None:
         payload = self._run("soft-fail-retry-run", fail_limit=1)
@@ -270,21 +282,6 @@ class CommitFailureSoftFailTests(unittest.TestCase):
                 self.repositories["SVC"], ["status", "--porcelain"]
             ).stdout.strip(),
         )
-
-    def test_a_run_stops_retrying_one_group_after_its_budget(self) -> None:
-        payload = self._run("soft-fail-budget-run")
-
-        # A repository that refuses every time must not turn the session loop
-        # into a commit loop: each group is attempted its budget and no more.
-        by_group: dict[str, int] = {}
-        for record in payload["commit_failures"]:
-            group_id = str(record["group_id"])
-            by_group[group_id] = by_group.get(group_id, 0) + 1
-        self.assertTrue(by_group)
-        for attempts in by_group.values():
-            self.assertLessEqual(
-                attempts, commit_settlement.MAX_COMMIT_GROUP_RETRIES + 1
-            )
 
     def test_unused_dirty_repository_does_not_block_worker_launch(self):
         unused = next(alias for alias in self.repositories if alias != "SVC")
