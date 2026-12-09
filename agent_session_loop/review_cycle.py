@@ -108,6 +108,7 @@ from . import (
     run_persistence,
     run_termination,
 )
+from .review_cycle_groups import _declared_repair_groups as _declared_repair_groups
 from .review_cycle_reopen import (
     _has_successful_review_reopen as _has_successful_review_reopen,
 )
@@ -175,25 +176,6 @@ def _record_review_cycle(
                 }
         persistence.append_event(event_path, events.REVIEW_CYCLE_EVENT, cycle_record)
         persistence.write_state(payload)
-
-
-def _declared_repair_groups(
-    findings: tuple[dict[str, Any], ...],
-) -> list[dict[str, Any]]:
-    """Return the verdict's repair groups in first-appearance order.
-
-    This is the grouping the review declared, not a plan of children: it names
-    each group and the findings in it, and no repair session id.
-    """
-    return [
-        {
-            "repair_group": group,
-            "finding_ids": [str(finding.get("id")) for finding in group_findings],
-        }
-        for group, group_findings in review_repair.group_findings_by_repair_group(
-            findings
-        )
-    ]
 
 
 def _advance_review_cycle(

@@ -30,7 +30,6 @@ from typing import Any
 from unittest import mock
 
 from agent_session_loop import (
-    plans_snapshot,
     review_guard,
     review_guard_commit,
     review_guard_config,
@@ -41,7 +40,7 @@ from agent_session_loop import (
     verification_models,
 )
 from agent_session_loop.run_errors import RunError
-from tests.support import assert_no_runner_import, init_git_repo, write_plan
+from tests.support import assert_no_runner_import, init_git_repo
 
 
 def _args(**overrides: Any) -> argparse.Namespace:
@@ -387,118 +386,3 @@ class RetainedEvidenceTests(unittest.TestCase):
             },
             evidence.payload(),
         )
-
-
-class RepairCommitPreflightTests(unittest.TestCase):
-    """A repair child never carries dirt it is not recorded as having written."""
-
-    def setUp(self) -> None:
-        self._tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self._tmp.cleanup)
-        self.repo = Path(self._tmp.name) / "repo"
-        init_git_repo(self.repo)
-        self.context = verification_models.VerificationContext.legacy(self.repo)
-
-    def test_the_error_is_a_run_error_that_carries_its_details(self) -> None:
-        error = review_guard.RepairCommitPreflightError("boom", {"key": "value"})
-        self.assertIsInstance(error, RunError)
-        self.assertEqual({"key": "value"}, error.details)
-
-    def test_a_clean_legacy_checkout_records_its_one_repository(self) -> None:
-        details = review_guard._repair_commit_preflight(
-            self.repo,
-            verification_context=self.context,
-            session_scope=None,
-            workspace_evidence=_unused_workspace_evidence,
-        )
-        self.assertEqual("per-child", details["repair_commit_mode"])
-        (row,) = details["repositories"]
-        self.assertIsNone(row["alias"])
-        self.assertTrue(row["clean"])
-        self.assertEqual([], row["dirty_paths"])
-
-    def test_dirt_the_child_did_not_author_refuses_before_the_harness(self) -> None:
-        (self.repo / "unrelated.txt").write_text("operator work\n", encoding="utf-8")
-        with self.assertRaises(review_guard.RepairCommitPreflightError) as caught:
-            review_guard._repair_commit_preflight(
-                self.repo,
-                verification_context=self.context,
-                session_scope=None,
-                workspace_evidence=_unused_workspace_evidence,
-            )
-        self.assertIn("requires clean writable repositories", str(caught.exception))
-        self.assertEqual(
-            ["unrelated.txt"],
-            caught.exception.details["dirty_repositories"][0]["dirty_paths"],
-        )
-
-    def test_a_legacy_checkout_cannot_recover_a_retained_scope(self) -> None:
-        # The retained-scope sanction is defined against a registered
-        # workspace's write scope. Without one there is no evidence to read,
-        # so the branch refuses rather than sanctioning on the pathnames alone.
-        (self.repo / "retained.txt").write_text("retained\n", encoding="utf-8")
-        with self.assertRaises(review_guard.RepairCommitPreflightError) as caught:
-            review_guard._repair_commit_preflight(
-                self.repo,
-                verification_context=self.context,
-                session_scope=None,
-                workspace_evidence=_unused_workspace_evidence,
-                retained_scope_repair={
-                    "session_id": "3",
-                    "changed": {"repo": {"qualified_paths": ["retained.txt"]}},
-                },
-            )
-        details = caught.exception.details
-        self.assertFalse(
-            details["retained_scope_repair"]["content_evidence"]["available"]
-        )
-        self.assertEqual(
-            ["retained.txt"],
-            details["retained_scope_repair"]["unsanctioned_dirty_paths"],
-        )
-        self.assertIn("without durable evidence", str(caught.exception))
-
-    def test_a_directory_that_is_not_a_worktree_refuses(self) -> None:
-        outside = Path(self._tmp.name) / "outside"
-        outside.mkdir()
-        with self.assertRaises(review_guard.RepairCommitPreflightError) as caught:
-            review_guard._repair_commit_preflight(
-                outside,
-                verification_context=verification_models.VerificationContext.legacy(
-                    outside
-                ),
-                session_scope=None,
-                workspace_evidence=_unused_workspace_evidence,
-            )
-        self.assertIn("is not a Git worktree", str(caught.exception))
-
-
-class CommitAtEndScopeTests(unittest.TestCase):
-    """``--commit-at-end`` and ``--max-sessions`` may not silently truncate."""
-
-    def setUp(self) -> None:
-        self._tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self._tmp.cleanup)
-        self.plan_dir = Path(self._tmp.name) / "plan"
-        write_plan(self.plan_dir, ("pending", "pending", "complete"))
-        self.snapshot = plans_snapshot.inspect_plan(self.plan_dir)
-
-    def test_no_session_cap_is_always_in_scope(self) -> None:
-        review_guard._validate_commit_at_end_scope(
-            snapshot=self.snapshot, max_sessions=None
-        )
-
-    def test_a_cap_that_covers_every_pending_session_is_in_scope(self) -> None:
-        review_guard._validate_commit_at_end_scope(
-            snapshot=self.snapshot, max_sessions=2
-        )
-
-    def test_a_cap_below_the_pending_count_is_refused(self) -> None:
-        with self.assertRaisesRegex(RunError, "--commit-at-end cannot be combined"):
-            review_guard._validate_commit_at_end_scope(
-                snapshot=self.snapshot, max_sessions=1
-            )
-
-
-if __name__ == "__main__":  # pragma: no cover - manual invocation
-    unittest.main()

@@ -10,6 +10,7 @@ module = [
     "agent_session_loop.commit_settlement_groups",
     "agent_session_loop.commit_settlement_ledger",
     "agent_session_loop.commit_settlement_paused",
+    "agent_session_loop.commit_settlement_paused_messages",
     "agent_session_loop.commit_settlement_targets",
     "agent_session_loop.commit_settlement_types",
     "agent_session_loop.compact_state",
