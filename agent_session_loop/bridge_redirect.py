@@ -13,18 +13,18 @@ from .bridge_errors import (
     _require_str,
 )
 from .bridge_handlers import MutationHandlers
-from .bridge_projection import (
-    _conversation_evidence,
-    _project_redirect_operations,
-    _redirect_target,
-    bound_redirect_operation,
-    row_id,
-)
+from .bridge_projection import row_id
 from .bridge_protocol import (
     MAX_REDIRECT_OPERATIONS,
     _bounded_id,
     _bounded_path,
     _bounded_text,
+)
+from .bridge_redirect_projection import (
+    _conversation_evidence,
+    _project_redirect_operations,
+    _redirect_target,
+    bound_redirect_operation,
 )
 from .bridge_workers import _round_seconds
 

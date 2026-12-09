@@ -4,109 +4,20 @@ Split from tests/test_asl_bridge_server.py."""
 
 from __future__ import annotations
 
-import io
-import json
-import os
-import threading
 import unittest
-from collections.abc import Callable
 from typing import Any
-from unittest import mock
 
 from agent_session_loop import (
-    bridge_projection,
     bridge_protocol,
-    bridge_server,
-    bridge_session,
     bridge_workers,
 )
 
-from .asl_bridge_server_support import (
-    WAIT,
-    _request,
-)
+from .asl_bridge_projection_cadence_support import ProjectionCadenceHelpers
 
 ASL_TEST_LANE = "integration"
 
 
-class _HeldBuilder:
-    """A corpus walk the test releases one at a time.
-
-    Every call blocks until the test hands it a permit, so a walk can be held
-    open while the test asserts what the rest of the bridge does meanwhile.
-    """
-
-    def __init__(self) -> None:
-        self._entered = threading.Semaphore(0)
-        self._permits = threading.Semaphore(0)
-        self.calls = 0
-
-    def __call__(self) -> dict[str, Any]:
-        self.calls += 1
-        digest = f"d{self.calls}"
-        self._entered.release()
-        if not self._permits.acquire(timeout=WAIT):
-            raise AssertionError("the test never released the held projection")
-        return {
-            "digest": digest,
-            "row_count": 0,
-            "rows": [],
-            "warnings": [],
-            "truncated": False,
-        }
-
-    def await_entry(self) -> None:
-        if not self._entered.acquire(timeout=WAIT):
-            raise AssertionError("the projection never started")
-
-    def let_through(self, count: int = 1) -> None:
-        for _ in range(count):
-            self._permits.release()
-
-
-class _ColdWalkScript:
-    """Drives serve_stdio's select loop in fake time while a walk is held.
-
-    The first scan waits until the walk is actually in flight, so what follows
-    is a loop running beside a held walk rather than one that got lucky on
-    timing. The first two scans deliver a frame, advancing the clock by half
-    the timeout the way a frame arriving early cuts a wait short; the rest wait
-    the timeout out. ``feed`` runs on each delivering scan so the frame really
-    arrives then, instead of every frame being framed by the first read.
-    """
-
-    def __init__(
-        self,
-        clock: list[float],
-        builder: _HeldBuilder,
-        *,
-        scans: int,
-        feed: Callable[[], None] = lambda: None,
-    ) -> None:
-        self.clock = clock
-        self.builder = builder
-        self.scans = scans
-        self.feed = feed
-        self.timeouts: list[float] = []
-
-    def select(
-        self, rlist: list[Any], _wlist: list[Any], _xlist: list[Any], timeout: float
-    ) -> tuple[list[Any], list[Any], list[Any]]:
-        if len(self.timeouts) >= self.scans:
-            # serve_stdio treats a select error as a closed stream and returns.
-            raise OSError("the script has run out of scans")
-        if not self.timeouts:
-            self.builder.await_entry()
-        self.timeouts.append(timeout)
-        if len(self.timeouts) <= 2:
-            self.feed()
-            self.clock[0] += timeout / 2
-            return list(rlist), [], []
-        self.clock[0] += timeout
-        return [], [], []
-
-
-class BridgeProjectionCadenceTests(unittest.TestCase):
+class BridgeProjectionCadenceTests(ProjectionCadenceHelpers, unittest.TestCase):
     """A projection that costs more than the poll interval must not run back to back.
 
     Found against the installed bridge on a 444-plan corpus, where one
@@ -120,28 +31,6 @@ class BridgeProjectionCadenceTests(unittest.TestCase):
     the next one runs, and the next one is owed one interval after the last one
     started rather than one interval after it finished.
     """
-
-    def _session(
-        self, cost: float
-    ) -> tuple[bridge_session.BridgeSession, list[float], list[int]]:
-        clock = [0.0]
-        builds: list[int] = []
-
-        def build() -> dict[str, Any]:
-            builds.append(1)
-            clock[0] += cost
-            return {
-                "digest": "d",
-                "row_count": len(builds),
-                "rows": [],
-                "warnings": [],
-                "truncated": False,
-            }
-
-        session = bridge_session.BridgeSession(
-            snapshot_builder=build, clock=lambda: clock[0], poll_interval=1.0
-        )
-        return session, clock, builds
 
     def test_interval_grows_to_the_cost_of_the_last_projection(self) -> None:
         session, _, _ = self._session(cost=10.0)
@@ -181,28 +70,6 @@ class BridgeProjectionCadenceTests(unittest.TestCase):
 
     # ----------------------------------------------------------------
     # The background worker: cadence, freshness, and what never waits.
-
-    def _worker(
-        self, cost: float, interval: float = 1.0
-    ) -> tuple[bridge_workers.ProjectionWorker, list[float], list[int]]:
-        clock = [0.0]
-        builds: list[int] = []
-
-        def build() -> dict[str, Any]:
-            builds.append(1)
-            clock[0] += cost
-            return {
-                "digest": f"d{len(builds)}",
-                "row_count": len(builds),
-                "rows": [],
-                "warnings": [],
-                "truncated": False,
-            }
-
-        worker = bridge_workers.ProjectionWorker(
-            build, interval=interval, clock=lambda: clock[0]
-        )
-        return worker, clock, builds
 
     def test_an_overrunning_walk_owes_a_rest_in_proportion_to_its_cost(self) -> None:
         """The regression: walks that overran ran back to back and pinned a core."""
@@ -345,180 +212,6 @@ class BridgeProjectionCadenceTests(unittest.TestCase):
             cadence["observed_interval_seconds"],
         )
         self.assertEqual(1, cadence["failed_projections"])
-
-    def test_a_request_is_served_from_the_last_walk_while_the_next_one_runs(
-        self,
-    ) -> None:
-        builder = _HeldBuilder()
-        worker = bridge_workers.ProjectionWorker(builder, interval=0.0)
-        self.addCleanup(builder.let_through, 4)
-        self.addCleanup(worker.stop)
-
-        worker.start()
-        builder.await_entry()
-        builder.let_through()
-        builder.await_entry()
-
-        # A walk is in flight and holding. The published one still answers, and
-        # answers now: a blocking read would sit here until the cleanup released
-        # the builder and the test would time out instead of asserting.
-        session = bridge_session.BridgeSession(snapshot_builder=worker.latest)
-
-        self.assertEqual("d1", session.runs_snapshot()["digest"])
-        self.assertEqual(2, builder.calls)
-
-    def test_a_cold_request_refuses_retryably_while_the_first_walk_is_held(
-        self,
-    ) -> None:
-        """The regression: a cold snapshot used to block on the whole first walk."""
-        builder = _HeldBuilder()
-        worker = bridge_workers.ProjectionWorker(builder, interval=60.0)
-        self.addCleanup(builder.let_through, 4)
-        self.addCleanup(worker.stop)
-        session = bridge_session.BridgeSession(snapshot_builder=worker.latest)
-
-        worker.start()
-        builder.await_entry()
-
-        # The walk is in flight and holding, so this call returns only because
-        # it refuses instead of waiting; a blocking read would sit here until
-        # the cleanup released the builder and the test would time out.
-        with self.assertRaises(bridge_protocol.BridgeError) as caught:
-            session.runs_snapshot()
-
-        self.assertEqual(bridge_protocol.ERROR_INTERNAL, caught.exception.code)
-        self.assertTrue(caught.exception.retryable)
-        self.assertEqual(1, builder.calls)
-
-    def test_the_loop_keeps_framing_while_the_first_walk_is_held(self) -> None:
-        """The cold refusal is worth nothing if the loop is stuck behind the walk."""
-        clock = [0.0]
-        builder = _HeldBuilder()
-        # Released only after the loop has returned, so every frame below was
-        # framed while the first walk was still held.
-        self.addCleanup(builder.let_through, 4)
-        read_fd, write_fd = os.pipe()
-        self.addCleanup(os.close, write_fd)
-        arrivals = [
-            _request("r1", "runs.snapshot") + b"\n",
-            _request("r2", "runs.snapshot") + b"\n",
-        ]
-        script = _ColdWalkScript(
-            clock,
-            builder,
-            scans=3,
-            feed=lambda: os.write(write_fd, arrivals.pop(0)) and None,
-        )
-        writer = io.StringIO()
-
-        with (
-            mock.patch.object(
-                bridge_server, "build_runs_snapshot", lambda **_k: builder()
-            ),
-            mock.patch.object(bridge_server, "select", script),
-            os.fdopen(read_fd, "rb") as reader,
-        ):
-            code = bridge_server.serve_stdio(
-                reader=reader,
-                writer=writer,
-                diagnostics=io.StringIO(),
-                include_default_dirs=False,
-                poll_interval=1.0,
-                clock=lambda: clock[0],
-            )
-
-        self.assertEqual(0, code)
-        # One walk for the whole loop: neither request, nor the poll after them,
-        # started a second one or waited on the first.
-        self.assertEqual(1, builder.calls)
-        # Each refusal owes a second, so the loop waits rather than spinning on
-        # a projection that has not landed.
-        self.assertEqual([1.0, 1.0, 1.0], script.timeouts)
-        frames = [
-            json.loads(line) for line in writer.getvalue().splitlines() if line.strip()
-        ]
-        self.assertEqual("hello", frames[0]["type"])
-        self.assertEqual(["r1", "r2"], [frame["id"] for frame in frames[1:]])
-        for frame in frames[1:]:
-            self.assertEqual(bridge_protocol.ERROR_INTERNAL, frame["error"]["code"])
-            self.assertTrue(frame["error"]["retryable"])
-
-    def test_a_served_snapshot_carries_the_measured_cadence_not_the_floor(
-        self,
-    ) -> None:
-        worker, clock, _ = self._worker(cost=10.0)
-        session = bridge_session.BridgeSession(
-            snapshot_builder=worker.latest,
-            clock=lambda: clock[0],
-            projection_cadence=worker.cadence,
-        )
-        worker.cycle()
-        worker.cycle()
-
-        cadence = session.runs_snapshot()["projection"]
-
-        # Ten seconds of walking owes the rest the busy fraction demands, so
-        # the next walk starts that much later than the walk alone suggests.
-        rest = 10.0 * (1.0 / bridge_protocol.PROJECTION_MAX_BUSY_FRACTION - 1.0)
-        self.assertEqual(1.0, cadence["interval_seconds"])
-        self.assertEqual(10.0 + rest, cadence["observed_interval_seconds"])
-        self.assertEqual(20.0 + rest, cadence["staleness_bound_seconds"])
-
-    def test_the_cadence_block_never_moves_the_digest(self) -> None:
-        """Measured durations jitter; a corpus that did not change did not change."""
-        worker, clock, _ = self._worker(cost=10.0)
-        session = bridge_session.BridgeSession(
-            snapshot_builder=worker.latest,
-            clock=lambda: clock[0],
-            projection_cadence=worker.cadence,
-        )
-        worker.cycle()
-        served = session.runs_snapshot()
-
-        clock[0] += 5.0
-        again = session.runs_snapshot()
-
-        self.assertNotEqual(served["projection"], again["projection"])
-        self.assertEqual(served["digest"], again["digest"])
-        self.assertEqual(
-            bridge_projection.snapshot_digest(served),
-            bridge_projection.snapshot_digest(again),
-        )
-
-    def test_a_session_without_a_projector_still_reports_its_own_cadence(self) -> None:
-        session, clock, _ = self._session(cost=10.0)
-        session.runs_snapshot()
-
-        clock[0] += 3.0
-        cadence = session.runs_snapshot()["projection"]
-
-        self.assertEqual(10.0, cadence["build_seconds"])
-        self.assertEqual(3.0, cadence["age_seconds"])
-        self.assertEqual(10.0, cadence["observed_interval_seconds"])
-
-    def test_a_failed_first_walk_refuses_retryably_rather_than_waiting(self) -> None:
-        def build() -> dict[str, Any]:
-            raise OSError("the state root vanished")
-
-        worker = bridge_workers.ProjectionWorker(build, interval=60.0)
-        session = bridge_session.BridgeSession(snapshot_builder=worker.latest)
-        worker.cycle()
-
-        with self.assertRaises(bridge_protocol.BridgeError) as caught:
-            session.runs_snapshot()
-
-        self.assertEqual(bridge_protocol.ERROR_INTERNAL, caught.exception.code)
-        self.assertTrue(caught.exception.retryable)
-        self.assertIn("the state root vanished", caught.exception.message)
-
-    def test_a_stopped_worker_refuses_instead_of_blocking_the_loop(self) -> None:
-        worker, _, builds = self._worker(cost=0.0, interval=60.0)
-        worker.stop()
-
-        with self.assertRaises(bridge_workers.ProjectionPending):
-            worker.latest()
-
-        self.assertEqual([], builds)
 
 
 if __name__ == "__main__":

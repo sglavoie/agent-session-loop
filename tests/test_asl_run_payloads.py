@@ -249,7 +249,8 @@ class RunPayloadsBoundaryTests(unittest.TestCase):
             for target in node.targets
             if isinstance(target, ast.Name)
         }
-        self.assertEqual(set(MOVED_FUNCTIONS), functions)
+        # `_run_config_payload` now lives in `run_config_payload` and is imported.
+        self.assertEqual(set(MOVED_FUNCTIONS) - {"_run_config_payload"}, functions)
         self.assertEqual(set(), classes)
         self.assertEqual(set(), constants)
 

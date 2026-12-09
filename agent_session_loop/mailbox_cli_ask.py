@@ -14,6 +14,7 @@ from . import (
     mailbox,
     mailbox_appenders,
     mailbox_cli_args,
+    mailbox_cli_ask_support,
     mailbox_cli_constants,
     mailbox_cli_output,
     mailbox_cli_status,
@@ -29,27 +30,7 @@ from . import (
     run_errors,
 )
 
-
-def _question_from_view(
-    view: mailbox_snapshot.MailboxView,
-    question_id: str,
-) -> mailbox_models.MailboxMessage:
-    question = next(
-        (
-            message
-            for message in view.messages
-            if message.kind == mailbox_vocabulary.KIND_QUESTION
-            and message.id == question_id
-        ),
-        None,
-    )
-    if question is None:
-        raise mailbox_models.MailboxError(
-            mailbox_constants.REJECT_QUESTION_NOT_FOUND,
-            question_id,
-            path=view.mailbox_path,
-        )
-    return question
+_question_from_view = mailbox_cli_ask_support.question_from_view
 
 
 def wait_for_closure(
@@ -191,33 +172,6 @@ def wait_for_reply(
     )
 
 
-def _end_abandoned_wait(
-    plan_dir: str | Path,
-    question_id: str,
-    wait_id: str,
-    *,
-    state_dir: str | Path | None,
-) -> None:
-    """Best-effort close of a wait this asker leaves by raising.
-
-    An interrupt or a mailbox failure mid-wait otherwise leaves the question
-    waiting for an asker that has stopped listening: ``asl inbox reply`` would
-    accept an answer no one consumes and ``--wait-consumed`` would hang on it.
-    An answer that already arrived is left unconsumed rather than receipted,
-    because this asker never reported it; ``ask --question-id --wait`` opens a
-    fresh wait to collect it.
-    """
-    with contextlib.suppress(OSError, mailbox_models.MailboxError):
-        mailbox_waits.finish_wait(
-            plan_dir,
-            question_id,
-            wait_id,
-            reason=mailbox_vocabulary.WAIT_END_REASON_ERROR,
-            state_dir=state_dir,
-            consume_closure=False,
-        )
-
-
 def ask_from_args(args: argparse.Namespace) -> int:
     """Append or resume a worker question, optionally waiting for closure."""
     text = getattr(args, "text", None)
@@ -353,7 +307,9 @@ def ask_from_args(args: argparse.Namespace) -> int:
                 context.snapshot.plan_dir,
                 state_dir=args.state_dir,
             )
-            question = _question_from_view(initial_view, question_id)
+            question = mailbox_cli_ask_support.question_from_view(
+                initial_view, question_id
+            )
 
             if args.wait:
                 wait_start = initial_view.active_wait_for(question.id)
@@ -428,7 +384,7 @@ def ask_from_args(args: argparse.Namespace) -> int:
                         )
                 finally:
                     if wait_start is not None:
-                        _end_abandoned_wait(
+                        mailbox_cli_ask_support.end_abandoned_wait(
                             context.snapshot.plan_dir,
                             question.id,
                             wait_start.id,

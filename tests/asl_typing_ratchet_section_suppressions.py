@@ -250,6 +250,7 @@ _INLINE_MYPY_SUPPRESSION_GROUPS: tuple[tuple[frozenset[str], tuple[str, ...]], .
             "tests/asl_baseline_section_cache.py",
             "tests/asl_baseline_section_budget.py",
             "tests/asl_baseline_section_cli.py",
+            "tests/asl_baseline_section_multi_repo.py",
             "tests/asl_bridge_projection_section_hello.py",
             "tests/asl_bridge_projection_section_runs.py",
             "tests/asl_bridge_projection_section_session.py",
