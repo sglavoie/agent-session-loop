@@ -244,6 +244,7 @@ _INLINE_MYPY_SUPPRESSION_GROUPS: tuple[tuple[frozenset[str], tuple[str, ...]], .
             "agent_session_loop/control_service_shared.py",
             "tests/asl_baseline_section_contract.py",
             "tests/asl_baseline_section_cache.py",
+            "tests/asl_baseline_section_budget.py",
             "tests/asl_baseline_section_cli.py",
             "tests/asl_bridge_projection_section_hello.py",
             "tests/asl_bridge_projection_section_runs.py",

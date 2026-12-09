@@ -13,7 +13,7 @@ from unittest import mock
 
 from agent_session_loop import (
     events,
-    external_write_evidence,
+    external_write_evidence_digests,
     plans_models,
     plans_payloads,
     plans_session_scope,
@@ -55,8 +55,8 @@ MOVED_CALLS = frozenset(
         "workspace_evidence._workspace_scope_repair_comparison",
         "workspace_evidence._workspace_scope_repair_is_fresh",
         "workspace_evidence._session_expansion_evidence",
-        "external_write_evidence._capture_external_write_digests",
-        "external_write_evidence._control_plane_digest_roots",
+        "external_write_evidence_digests._capture_external_write_digests",
+        "external_write_evidence_digests._control_plane_digest_roots",
         "repository_evidence.compare_workspace_snapshots",
     }
 )
@@ -226,7 +226,7 @@ class PreflightTestCase(unittest.TestCase):
         """Stand in for the control-plane digest sweep, which walks real trees."""
         captured = {"plan": {"digest": "before"}} if digests is None else digests
         patcher = mock.patch.object(
-            external_write_evidence,
+            external_write_evidence_digests,
             "_capture_external_write_digests",
             return_value=captured,
         )

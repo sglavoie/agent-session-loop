@@ -220,6 +220,81 @@ class DeterministicCheckFixture(RunHistoryFixture, unittest.TestCase):
         payload.update(fields)
         self._write_state(history[2], payload)
 
+    def _aborted_a_turn(
+        self,
+        history: tuple[Path, Path, Path, Path],
+        *,
+        session: Any = 9,
+        turn_index: int = 4,
+        reason: str | None = "Operator requested immediate stop",
+        requested: bool = True,
+        requested_turn_index: int | None = None,
+        also_failed: tuple[tuple[Any, int], ...] = (),
+    ) -> None:
+        """Rewrite the run as one whose turn an operator killed mid-session.
+
+        ``requested`` false drops the request record the honored abort should
+        trace back to; ``requested_turn_index`` points the request at another
+        turn. ``also_failed`` names further session/turn pairs that failed and
+        which no abort accounts for.
+        """
+
+        state_dir = history[2]
+        payload = self._read_state(state_dir)
+        payload["ok"] = False
+        payload["reason"] = "abandoned"
+        self._write_state(state_dir, payload)
+        control = {
+            "run_id": RUN_ID,
+            "session": session,
+            "abort_reason": reason,
+            "abort_requested": True,
+        }
+        records: list[tuple[str, dict[str, Any]]] = [
+            ("run_started", {"run_id": RUN_ID})
+        ]
+        if requested:
+            records.append(
+                (
+                    events.RUN_CONTROL_EVENT,
+                    {
+                        **control,
+                        "action": events.RUN_CONTROL_ACTION_ABORT_TURN_REQUESTED,
+                        "turn_index": (
+                            turn_index
+                            if requested_turn_index is None
+                            else requested_turn_index
+                        ),
+                    },
+                )
+            )
+        records.append(
+            (
+                events.RUN_CONTROL_EVENT,
+                {
+                    **control,
+                    "action": events.RUN_CONTROL_ACTION_ABORT_TURN_HONORED,
+                    "turn_index": turn_index,
+                },
+            )
+        )
+        records.extend(
+            (
+                events.TURN_FINISHED_EVENT,
+                {
+                    "run_id": RUN_ID,
+                    "session": failed_session,
+                    "turn_index": failed_turn,
+                    "returncode": 137,
+                },
+            )
+            for failed_session, failed_turn in ((session, turn_index), *also_failed)
+        )
+        records.append(
+            ("run_finished", {"run_id": RUN_ID, "ok": False, "reason": "abandoned"})
+        )
+        self._write_events(state_dir, records)
+
     def _refused_restore_bundle(self) -> dict[str, Any]:
         refusal = {
             "disposition": "restore-refused",

@@ -102,6 +102,7 @@ from . import (
     review_delta,
     review_repair,
     review_transitions,
+    review_transitions_models,
     review_verification_history,
     run_inputs,
     run_persistence,
@@ -226,13 +227,13 @@ def _advance_review_cycle(
     - ``("paused", snapshot)`` — the run was paused (malformed repair output
       or a failed executability gate); ``run_termination._pause_run`` has already fired.
     """
-    cursor = review_transitions.REVIEW_CYCLE_MACHINE.start()
+    cursor = review_transitions_models.REVIEW_CYCLE_MACHINE.start()
     verdict = turn_payload.get("review_verdict")
     verdict = verdict if isinstance(verdict, dict) else {}
     outcome = verdict.get("outcome")
     fingerprints = review.finding_fingerprints(verdict.get("findings"))
     cycle_state = review_delta._review_cycle_state(event_path, snapshot)
-    delta = review_transitions.diff_review_findings(
+    delta = review_transitions_models.diff_review_findings(
         fingerprints=fingerprints,
         repeat_keys=review.finding_repeat_keys(verdict.get("findings")),
         previous_fingerprints=cycle_state["previous_fingerprints"],
@@ -286,7 +287,7 @@ def _advance_review_cycle(
         )
 
     def record_and_complete(
-        transition: review_transitions.ReviewCycleTransition,
+        transition: review_transitions_models.ReviewCycleTransition,
     ) -> tuple[str, plans_models.PlanSnapshot]:
         _record_review_cycle(
             event_path=event_path,

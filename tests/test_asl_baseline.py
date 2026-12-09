@@ -16,12 +16,14 @@ from .test_asl_baseline_shared import *
 from .support_base import load_section_tests
 from . import asl_baseline_section_contract as _asl_baseline_section_1
 from . import asl_baseline_section_cache as _asl_baseline_section_2
-from . import asl_baseline_section_cli as _asl_baseline_section_3
+from . import asl_baseline_section_budget as _asl_baseline_section_3
+from . import asl_baseline_section_cli as _asl_baseline_section_4
 
 _PARTS = (
     _asl_baseline_section_1,
     _asl_baseline_section_2,
     _asl_baseline_section_3,
+    _asl_baseline_section_4,
 )
 for _part in _PARTS:
     globals().update(
@@ -48,6 +50,7 @@ del _part
 ASL_TEST_SHARDS = (
     "tests.asl_baseline_section_contract",
     "tests.asl_baseline_section_cache",
+    "tests.asl_baseline_section_budget",
     "tests.asl_baseline_section_cli",
 )
 

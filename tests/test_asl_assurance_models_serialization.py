@@ -105,7 +105,7 @@ class RoundTripTests(unittest.TestCase):
         self._assert_round_trips(merge, assurance_models_inbox.parse_issue_merge)
 
     def test_closeout_round_trips(self) -> None:
-        closeout = assurance_models_inbox.Closeout(
+        closeout = assurance_models_closeout.Closeout(
             run_id=RUN_ID,
             outcome="reworked",
             recorded_at=TIMESTAMP,
@@ -116,7 +116,7 @@ class RoundTripTests(unittest.TestCase):
             replaces="20260809T090000000000Z-11",
         )
 
-        self._assert_round_trips(closeout, assurance_models_inbox.parse_closeout)
+        self._assert_round_trips(closeout, assurance_models_closeout.parse_closeout)
 
     def test_improvement_plan_draft_round_trips(self) -> None:
         draft = assurance_models_inbox.ImprovementPlanDraft(

@@ -19,7 +19,7 @@ from typing import Any
 
 from . import (
     events,
-    external_write_evidence,
+    external_write_evidence_digests,
     handoff_guards,
     plans_models,
     plans_session_scope,
@@ -90,16 +90,20 @@ def capture_turn_baselines(
     # repository snapshot is silent about it by construction, so a permitted
     # mutation there has no other evidence.
     turn_started_ns = time.time_ns()
-    external_digests_before = external_write_evidence._capture_external_write_digests(
-        (
-            *external_write_evidence._control_plane_digest_roots(
-                snapshot.plan_dir, state_dir_arg, run_dir=ctx.run_dir
+    external_digests_before = (
+        external_write_evidence_digests._capture_external_write_digests(
+            (
+                *external_write_evidence_digests._control_plane_digest_roots(
+                    snapshot.plan_dir, state_dir_arg, run_dir=ctx.run_dir
+                ),
+                *authorized_external_roots,
             ),
-            *authorized_external_roots,
-        ),
-        shallow_roots=(
-            external_write_evidence._control_plane_shallow_digest_roots(state_dir_arg)
-        ),
+            shallow_roots=(
+                external_write_evidence_digests._control_plane_shallow_digest_roots(
+                    state_dir_arg
+                )
+            ),
+        )
     )
 
     def refused() -> TurnBaselines:

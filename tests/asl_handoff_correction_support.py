@@ -41,11 +41,15 @@ MOVED_FUNCTIONS = (
     "_handoff_correction_attempt",
     "_handoff_correction_note",
     "_correct_malformed_handoff",
+    "_append_handoff_note",
+)
+
+#: The functions that moved on to `handoff_correction_reopen`.
+REOPEN_FUNCTIONS = (
     "_uninspectable_handoff_note",
     "_reopen_uninspectable_handoff",
     "_paused_handoff_status_note",
     "_repair_paused_handoff_status",
-    "_append_handoff_note",
 )
 
 #: The class and the four constants that moved with them.
@@ -90,6 +94,10 @@ DURABLE_WRITES: dict[str, frozenset[str]] = {
     "_correct_malformed_handoff": frozenset(
         {"write_json_file", "append_event", "write_state"}
     ),
+}
+
+#: The same list for `handoff_correction_reopen`.
+REOPEN_DURABLE_WRITES: dict[str, frozenset[str]] = {
     "_repair_paused_handoff_status": frozenset({"append_event"}),
 }
 

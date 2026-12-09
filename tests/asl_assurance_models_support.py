@@ -13,6 +13,7 @@ from pathlib import Path
 from agent_session_loop import (
     assurance_models_artifacts,
     assurance_models_audit,
+    assurance_models_closeout,
     assurance_models_findings,
     assurance_models_inbox,
     assurance_models_primitives,

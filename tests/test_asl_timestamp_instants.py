@@ -10,7 +10,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 from agent_session_loop import (
-    assurance_catchup,
+    assurance_catchup_support,
     bridge_protocol,
     maintenance_plan,
     retention_projection,
@@ -57,7 +57,7 @@ class TimestampInstantTests(unittest.TestCase):
             "2026-10-25T09:30:00-01:00",  # 10:30 UTC, the latest
             "garbage",
         ]
-        latest = max(stamps, key=assurance_catchup._moment)
+        latest = max(stamps, key=assurance_catchup_support.moment)
         self.assertEqual("2026-10-25T09:30:00-01:00", latest)
 
     @unittest.skipUnless(hasattr(time, "tzset"), "needs time.tzset")

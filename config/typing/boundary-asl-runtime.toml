@@ -173,6 +173,7 @@ module = [
     "agent_session_loop.turn_execution_hang_sentinel",
     "agent_session_loop.turn_execution_hang_settings",
     "agent_session_loop.turn_execution_live",
+    "agent_session_loop.turn_execution_live_heartbeat",
     "agent_session_loop.turn_execution_protocols",
     "agent_session_loop.turn_execution_signals",
     "agent_session_loop.turn_postflight",

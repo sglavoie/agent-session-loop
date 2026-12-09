@@ -6,7 +6,7 @@ import dataclasses
 from pathlib import Path
 
 from agent_session_loop import assurance_ledger as ledger
-from agent_session_loop import assurance_models_inbox
+from agent_session_loop import assurance_models_closeout, assurance_models_inbox
 from agent_session_loop import assurance_projection as projection
 from agent_session_loop.assurance_projection import ProjectionError
 from tests.support_asl_assurance_projection import (
@@ -144,7 +144,7 @@ class AnomalyTests(ProjectionTestCase):
     def test_a_closeout_without_an_audit_record_is_reported(self) -> None:
         self.force_record(
             ledger.KIND_HUMAN_CLOSEOUT,
-            assurance_models_inbox.Closeout(
+            assurance_models_closeout.Closeout(
                 run_id=RUN_ID, outcome="accepted", recorded_at=TIMESTAMP
             ),
         )

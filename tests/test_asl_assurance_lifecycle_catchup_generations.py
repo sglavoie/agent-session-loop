@@ -8,6 +8,7 @@ from pathlib import Path
 
 from agent_session_loop import (
     assurance_catchup,
+    assurance_catchup_support,
     assurance_ledger,
     assurance_models_findings,
     assurance_models_inbox,
@@ -284,7 +285,9 @@ class PendingAuditGenerationTests(PendingAuditCatchupCase):
                 [assurance_models_vocab.AUDIT_INPUT_FILENAME, attempt_dir_name],
                 list(result.archived_artifacts),
             )
-            archive = run_dir / f"{assurance_catchup.ABANDONED_AUDIT_ARCHIVE_PREFIX}1"
+            archive = (
+                run_dir / f"{assurance_catchup_support.ABANDONED_AUDIT_ARCHIVE_PREFIX}1"
+            )
             self.assertEqual(
                 "{}",
                 (archive / assurance_models_vocab.AUDIT_INPUT_FILENAME).read_text(

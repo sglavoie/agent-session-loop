@@ -6,15 +6,14 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any, Final, Literal
 
+from .assurance_models_closeout import Closeout, parse_closeout
 from .assurance_models_inbox import (
-    Closeout,
     Disposition,
     ImprovementPlanDraft,
     IssueIdentityBinding,
     IssueKeptDistinct,
     IssueMerge,
     IssueObservation,
-    parse_closeout,
     parse_disposition,
     parse_improvement_plan_draft,
     parse_issue_identity_binding,

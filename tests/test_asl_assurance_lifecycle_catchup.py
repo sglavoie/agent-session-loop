@@ -9,6 +9,7 @@ from pathlib import Path
 
 from agent_session_loop import (
     assurance_catchup,
+    assurance_catchup_support,
     assurance_ledger,
     assurance_projection,
     events,
@@ -86,7 +87,7 @@ class PendingAuditCatchupTests(PendingAuditCatchupCase):
             run_dir = history[3]
             self._abandon(history)
 
-            with assurance_catchup._claim(run_dir) as held:
+            with assurance_catchup_support.claim(run_dir) as held:
                 self.assertTrue(held)
                 report = self._process(history)
 

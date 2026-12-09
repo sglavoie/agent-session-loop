@@ -14,6 +14,7 @@ from unittest import mock
 
 from agent_session_loop import assurance_ledger as ledger
 from agent_session_loop import (
+    assurance_models_closeout,
     assurance_models_findings,
     assurance_models_inbox,
     assurance_models_primitives,
@@ -115,6 +116,7 @@ __all__ = (
     "Path",
     "mock",
     "ledger",
+    "assurance_models_closeout",
     "assurance_models_findings",
     "assurance_models_inbox",
     "assurance_models_primitives",

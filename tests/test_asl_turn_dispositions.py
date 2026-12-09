@@ -53,6 +53,7 @@ from unittest import mock
 
 from agent_session_loop import (
     handoff_correction,
+    handoff_correction_reopen,
     plans_payloads,
     plans_snapshot,
     run_loop_context,
@@ -303,7 +304,7 @@ class MalformedPlanTests(DispositionTestCase):
                 return_value=corrected,
             ),
             mock.patch.object(
-                handoff_correction,
+                handoff_correction_reopen,
                 "_reopen_uninspectable_handoff",
                 return_value=reopened,
             ),

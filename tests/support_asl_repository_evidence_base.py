@@ -17,6 +17,7 @@ from unittest import mock
 from agent_session_loop import (
     events,
     external_write_evidence,
+    external_write_evidence_digests,
     handoff_guards,
     plans_registry,
     plans_session_scope,

@@ -9,6 +9,7 @@ from pathlib import Path
 
 from agent_session_loop import assurance_ledger as ledger
 from agent_session_loop import (
+    assurance_models_closeout,
     assurance_models_findings,
     assurance_models_inbox,
     assurance_models_primitives,
@@ -215,7 +216,7 @@ class ProjectionTestCase(unittest.TestCase):
         )
         self.force_record(
             ledger.KIND_HUMAN_CLOSEOUT,
-            assurance_models_inbox.Closeout(
+            assurance_models_closeout.Closeout(
                 run_id=RUN_ID,
                 outcome="reworked",
                 recorded_at=LAST_TIMESTAMP,

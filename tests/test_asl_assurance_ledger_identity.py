@@ -165,7 +165,7 @@ class SchemaVersionTests(LedgerTestCase):
             self._v1_line("issue_merged", merge),
             self._v1_line(
                 "human_closeout",
-                assurance_models_inbox.Closeout(
+                assurance_models_closeout.Closeout(
                     run_id=RUN_ID, outcome="accepted", recorded_at=TIMESTAMP
                 ),
             ),

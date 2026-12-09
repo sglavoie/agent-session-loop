@@ -13,6 +13,7 @@ from unittest import mock
 from agent_session_loop import (
     events,
     handoff_correction,
+    handoff_correction_reopen,
     plans_errors,
     plans_handoff,
     plans_models,
@@ -306,7 +307,7 @@ class UninspectableReopenTests(unittest.TestCase):
         self.plan_cache = plans_snapshot.PlanSnapshotCache()
 
     def reopen(self, *, exhausted: bool) -> tuple[Any, dict[str, Any] | None]:
-        return handoff_correction._reopen_uninspectable_handoff(
+        return handoff_correction_reopen._reopen_uninspectable_handoff(
             plan_cache=self.plan_cache,
             before=self.before,
             session_id="1",

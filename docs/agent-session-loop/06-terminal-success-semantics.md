@@ -238,8 +238,9 @@ required-check and final-review clauses live beside the states whose evidence
 they read and no path can grow a second definition of success.
 `agent_session_loop/review_transitions.py` holds the review-verdict machine
 (`submitted`, `retrying`, and the settled `accepted`, `exhausted`, `declined`)
-and the review-cycle machine (`reviewed`, `materializing`, and the settled
-`settled`, `reopened`, `refused`), which makes review exhaustion, deferral,
+and classifies the review-cycle machine (`reviewed`, `materializing`, and the settled
+`settled`, `reopened`, `refused`), whose table, transition and finding delta live in
+`review_transitions_models.py`, which makes review exhaustion, deferral,
 repeated findings, the per-group repair cap, and rereview named states rather
 than conditions. Both build on the shared `transitions.py`, whose machines
 validate their own tables and raise `IllegalTransitionError` on any undeclared

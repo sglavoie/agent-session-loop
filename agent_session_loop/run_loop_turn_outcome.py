@@ -8,6 +8,7 @@ from . import (
     commit_settlement,
     continuation_guards,
     handoff_correction,
+    handoff_correction_reopen,
     handoff_guards,
     redirect_continuation_models,
     repair_provenance,
@@ -208,7 +209,7 @@ def _settle_turn_outcome(frame: RunFrame) -> RunResult | LoopSignal | None:
     # owns the only `after is None` turn that reaches here.
     assert frame.after is not None
     frame.after, paused_status_repair = (
-        handoff_correction._repair_paused_handoff_status(
+        handoff_correction_reopen._repair_paused_handoff_status(
             event_path=frame.ctx.event_path,
             payload=frame.ctx.payload,
             persistence=frame.ctx.persistence,

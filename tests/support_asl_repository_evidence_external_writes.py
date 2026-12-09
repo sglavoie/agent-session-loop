@@ -6,6 +6,7 @@ from .support_asl_repository_evidence_base import (
     Any,
     Path,
     external_write_evidence,
+    external_write_evidence_digests,
     init_git_repo,
     os,
     tempfile,
@@ -61,7 +62,7 @@ class ExternalWriteEvidenceTests(unittest.TestCase):
         return str(workspaces.canonicalize_filesystem_path(path))
 
     def _digests_before(self) -> dict[str, dict[str, Any]]:
-        return external_write_evidence._capture_external_write_digests(
+        return external_write_evidence_digests._capture_external_write_digests(
             (self.plan_dir,), shallow_roots=(self.state_root,)
         )
 
@@ -277,23 +278,21 @@ class ExternalWriteEvidenceTests(unittest.TestCase):
         self.assertIn(self._canonical(self.plan_dir / "manifest.md"), digests)
 
     def test_the_shallow_digest_root_is_the_state_root(self) -> None:
+        shallow_roots = (
+            external_write_evidence_digests._control_plane_shallow_digest_roots
+        )
         self.assertEqual(
             [self._canonical(self.state_root)],
-            [
-                self._canonical(root)
-                for root in external_write_evidence._control_plane_shallow_digest_roots(
-                    str(self.state_root)
-                )
-            ],
+            [self._canonical(root) for root in shallow_roots(str(self.state_root))],
         )
 
     def test_a_large_file_is_digested_by_size_and_mtime(self) -> None:
         transcript = self.root / "transcript.log"
         transcript.write_bytes(
-            b"x" * (external_write_evidence.EXTERNAL_WRITE_DIGEST_MAX_BYTES + 1)
+            b"x" * (external_write_evidence_digests.EXTERNAL_WRITE_DIGEST_MAX_BYTES + 1)
         )
 
-        record = external_write_evidence._external_path_digest(transcript)
+        record = external_write_evidence_digests._external_path_digest(transcript)
 
         self.assertTrue(record["truncated"])
         self.assertNotIn("sha256", record)
@@ -302,5 +301,5 @@ class ExternalWriteEvidenceTests(unittest.TestCase):
     def test_an_absent_path_digests_as_absent(self) -> None:
         self.assertEqual(
             {"present": False},
-            external_write_evidence._external_path_digest(self.root / "absent"),
+            external_write_evidence_digests._external_path_digest(self.root / "absent"),
         )

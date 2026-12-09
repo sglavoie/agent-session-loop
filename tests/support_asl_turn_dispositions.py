@@ -55,7 +55,7 @@ MOVED_CALLS = frozenset(
     {
         "run_termination._honor_abort_turn",
         "handoff_correction._correct_malformed_handoff",
-        "handoff_correction._reopen_uninspectable_handoff",
+        "handoff_correction_reopen._reopen_uninspectable_handoff",
         "run_coordination_mailbox_wait.MailboxWaitCoordinator",
         "model_availability.suppress_until",
         "_worker_pause_resolution_for_turn",

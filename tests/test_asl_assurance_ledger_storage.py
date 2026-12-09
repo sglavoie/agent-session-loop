@@ -116,7 +116,7 @@ class AppendTests(LedgerTestCase):
             ),
             (
                 ledger.KIND_HUMAN_CLOSEOUT,
-                assurance_models_inbox.Closeout(
+                assurance_models_closeout.Closeout(
                     run_id=RUN_ID, outcome="accepted", recorded_at=TIMESTAMP
                 ),
             ),

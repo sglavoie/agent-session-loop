@@ -9,6 +9,7 @@ from pathlib import Path
 
 from agent_session_loop import (
     handoff_correction,
+    handoff_correction_reopen,
     handoff_guard_artifacts,
     handoff_guard_mailbox,
     handoff_guard_review,
@@ -29,6 +30,8 @@ from .asl_handoff_correction_support import (
     MOVED_CLASSES,
     MOVED_CONSTANTS,
     MOVED_FUNCTIONS,
+    REOPEN_DURABLE_WRITES,
+    REOPEN_FUNCTIONS,
 )
 
 
@@ -42,12 +45,18 @@ class HandoffCorrectionBoundaryTests(unittest.TestCase):
 
     def test_the_module_does_not_import_the_runner(self) -> None:
         assert_no_runner_import(self, handoff_correction)
+        assert_no_runner_import(self, handoff_correction_reopen)
 
     def test_the_runner_keeps_no_alias_for_the_moved_symbols(self) -> None:
         for name in MOVED_FUNCTIONS + MOVED_CLASSES + MOVED_CONSTANTS:
             with self.subTest(name=name):
                 self.assertFalse(hasattr(runner, name))
                 self.assertTrue(hasattr(handoff_correction, name))
+        for name in REOPEN_FUNCTIONS:
+            with self.subTest(name=name):
+                self.assertFalse(hasattr(runner, name))
+                self.assertFalse(hasattr(handoff_correction, name))
+                self.assertTrue(hasattr(handoff_correction_reopen, name))
 
     def test_the_module_owns_exactly_the_symbols_the_session_moved(self) -> None:
         functions = {
@@ -68,16 +77,34 @@ class HandoffCorrectionBoundaryTests(unittest.TestCase):
         self.assertEqual(set(MOVED_FUNCTIONS), functions)
         self.assertEqual(set(MOVED_CLASSES), classes)
         self.assertEqual(set(MOVED_CONSTANTS), constants)
+        reopen_tree = ast.parse(
+            Path(handoff_correction_reopen.__file__ or "").read_text(encoding="utf-8")
+        )
+        self.assertEqual(
+            set(REOPEN_FUNCTIONS),
+            {
+                node.name
+                for node in reopen_tree.body
+                if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef)
+            },
+        )
 
     def test_each_function_makes_exactly_the_durable_writes_it_declares(self) -> None:
-        observed: dict[str, frozenset[str]] = {}
-        for node in self.tree.body:
-            if not isinstance(node, ast.FunctionDef):
-                continue
-            writes = called_names(node) & DURABLE_WRITE_NAMES
-            if writes:
-                observed[node.name] = frozenset(writes)
-        self.assertEqual(DURABLE_WRITES, observed)
+        reopen_tree = ast.parse(
+            Path(handoff_correction_reopen.__file__ or "").read_text(encoding="utf-8")
+        )
+        for tree, declared in (
+            (self.tree, DURABLE_WRITES),
+            (reopen_tree, REOPEN_DURABLE_WRITES),
+        ):
+            observed: dict[str, frozenset[str]] = {}
+            for node in tree.body:
+                if not isinstance(node, ast.FunctionDef):
+                    continue
+                writes = called_names(node) & DURABLE_WRITE_NAMES
+                if writes:
+                    observed[node.name] = frozenset(writes)
+            self.assertEqual(declared, observed)
 
     def test_no_function_here_writes_a_session_file(self) -> None:
         # `handoff_guards._revert_session_status_to_pending` is the single
@@ -85,10 +112,15 @@ class HandoffCorrectionBoundaryTests(unittest.TestCase):
         # line, and every one of them delegates that write rather than
         # performing it, so a second writer cannot open a window where the
         # status and the note disagree.
+        reopen_tree = ast.parse(
+            Path(handoff_correction_reopen.__file__ or "").read_text(encoding="utf-8")
+        )
         self.assertNotIn("write_text", called_names(self.tree))
+        self.assertNotIn("write_text", called_names(reopen_tree))
         reverts = [
             node
-            for node in ast.walk(self.tree)
+            for tree in (self.tree, reopen_tree)
+            for node in ast.walk(tree)
             if isinstance(node, ast.Call)
             and isinstance(node.func, ast.Attribute)
             and node.func.attr == "_revert_session_status_to_pending"
@@ -143,11 +175,12 @@ class ImportDirectionTests(unittest.TestCase):
     """
 
     def test_this_module_imports_both_seam_holders(self) -> None:
-        source = Path(handoff_correction.__file__ or "").read_text(encoding="utf-8")
         imported: set[str] = set()
-        for node in ast.walk(ast.parse(source)):
-            if isinstance(node, ast.ImportFrom) and node.level == 1:
-                imported.update(alias.name for alias in node.names)
+        for module in (handoff_correction, handoff_correction_reopen):
+            source = Path(module.__file__ or "").read_text(encoding="utf-8")
+            for node in ast.walk(ast.parse(source)):
+                if isinstance(node, ast.ImportFrom) and node.level == 1:
+                    imported.update(alias.name for alias in node.names)
         self.assertIn("handoff_guards", imported)
         self.assertIn("session_verification", imported)
 
@@ -175,6 +208,7 @@ class ImportDirectionTests(unittest.TestCase):
                         imported.update(alias.name for alias in node.names)
                 self.assertNotIn("handoff_correction", imported)
                 self.assertNotIn("agent_session_loop.handoff_correction", imported)
+                self.assertNotIn("handoff_correction_reopen", imported)
 
     def test_the_appender_satisfies_the_protocol_it_is_passed_as(self) -> None:
         declared = inspect.signature(handoff_guards.HandoffNoteAppender.__call__)

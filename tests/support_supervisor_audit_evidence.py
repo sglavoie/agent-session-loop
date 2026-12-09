@@ -133,6 +133,18 @@ class EvidenceBundleFixture(unittest.TestCase):
             },
         ]
 
+    def _rewrite_result(self, run_dir: Path, **fields: Any) -> None:
+        path = run_dir / "turn-0001-01" / state.RESULT_FILE_NAME
+        result = json.loads(path.read_text(encoding="utf-8"))
+        result.update(fields)
+        path.write_text(json.dumps(result), encoding="utf-8")
+
+    def _rewrite_state(self, state_dir: Path, **fields: Any) -> None:
+        path = state_dir / events.STATE_FILE_NAME
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        payload.update(fields)
+        path.write_text(json.dumps(payload), encoding="utf-8")
+
     def _history(
         self,
         tmp: Path,

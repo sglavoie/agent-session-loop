@@ -1,156 +1,31 @@
-"""The terminalization coordinator: ordering, exit codes and interrupts."""
+"""The terminalization coordinator: ordering, exit codes and the audit verdict."""
 
 from __future__ import annotations
 
 import ast
-import json
 import tempfile
-import threading
 import unittest
 from pathlib import Path
 from unittest import mock
 
 from agent_session_loop import (
-    assurance_ledger,
     assurance_models_findings,
-    cli,
-    control_queue,
     events,
-    harnesses,
-    live_verification,
-    plans_files,
-    plans_snapshot,
     readiness_gate,
-    run_control,
-    run_coordination_mailbox_poll,
-    run_coordination_terminal,
-    run_payloads,
-    run_persistence,
-    run_selection,
     run_termination,
     run_termination_terminal,
     runner,
-    state,
     supervisor_audit,
     turn_execution_constants,
     verification_transitions,
 )
-from agent_session_loop.assurance_models_summary import AuditRole
-from tests.support import (
-    read_jsonl,
-    write_plan,
-)
-from tests.support_asl_assurance_lifecycle import (
-    RUN_ID,
-    _AuditorAbortedMidTurn,
-    _fast_finalization,
-    _ScriptedAuditor,
-    _summary,
-)
+from tests.support import read_jsonl
+from tests.support_asl_assurance_lifecycle import _summary
+from tests.support_asl_assurance_lifecycle_coordinator import CoordinatorFixtures
 
 
-class TerminalizationCoordinatorTests(unittest.TestCase):
+class TerminalizationCoordinatorTests(CoordinatorFixtures, unittest.TestCase):
     """Every ending routes through one coordinator that changes no verdict."""
-
-    def _payload(self, tmp_dir: Path, tokens: list[str]) -> dict[str, object]:
-        plan_dir = tmp_dir / "plan"
-        write_plan(plan_dir, ("pending",))
-        args = cli.build_parser().parse_args(["run", str(plan_dir), *tokens])
-        plan_state = state.plan_state_dir(plan_dir, tmp_dir / "state")
-        plan_state.mkdir(parents=True, exist_ok=True)
-        lock_info = state.LockInfo(
-            path=plan_state / state.LOCK_FILE_NAME,
-            pid=123,
-            plan_dir=str(plans_files.canonicalize_path(plan_dir)),
-            created_at="2026-08-10T10:00:00+00:00",
-            stale=False,
-            reason="active",
-            raw={},
-        )
-        return run_payloads._initial_payload(
-            args=args,
-            snapshot=plans_snapshot.inspect_plan(plan_dir),
-            state_dir=plan_state,
-            run_dir=plan_state / "runs" / RUN_ID,
-            event_path=plan_state / events.EVENTS_FILE_NAME,
-            state_path=plan_state / events.STATE_FILE_NAME,
-            lock_info=lock_info,
-            cwd=tmp_dir,
-            run_id=RUN_ID,
-            commit_mode=None,
-            mailbox_activation=run_selection._mailbox_activation_payload(
-                args, plan_dir
-            ),
-        )
-
-    def _context(
-        self, payload: dict[str, object]
-    ) -> run_coordination_terminal.TerminalAuditContext:
-        state_path = Path(str(payload["state_path"]))
-        return run_coordination_terminal.TerminalAuditContext(
-            plan=supervisor_audit.AuditPlan(
-                config=supervisor_audit.AuditConfig(harness="claude"),
-                role=AuditRole(
-                    harness="claude",
-                    implementation_harness="codex",
-                    source="explicit",
-                    timeout_seconds=30.0,
-                ),
-                state="pending",
-                reason=None,
-            ),
-            run_dir=state_path.parent / "runs" / RUN_ID,
-            state_dir=state_path.parent,
-            plan_dir=Path(str(payload["plan_dir"])),
-            workspace_root=state_path.parent,
-            # Never the default root: reading the operator's real inbox would
-            # make these assertions depend on the machine they run on.
-            ledger_state_dir=state_path.parent.parent / "ledger",
-        )
-
-    def _stage_outcome(self, payload: dict[str, object], outcome: str) -> None:
-        """Leave ``payload`` in the state the named ending would leave it in.
-
-        The coordinator derives the ending from the run's own payload rather
-        than taking it as an argument, so a fixture that wants a given ending
-        has to say it the way a real run does.
-        """
-        if outcome == "paused":
-            payload.update({"ok": False, "paused": True, "reason": "verify-failed"})
-            return
-        payload.update({"ok": True, "paused": False})
-        if outcome == "dry-run":
-            payload["reason"] = "dry-run"
-        elif outcome in ("complete", "no-work"):
-            payload["reason"] = "all-complete"
-            payload["turns"] = [{"session_id": "1"}] if outcome == "complete" else []
-        else:
-            payload["reason"] = outcome
-
-    def _terminalize(
-        self,
-        payload: dict[str, object],
-        *,
-        outcome: str,
-        exit_code: int,
-        summary: object = None,
-    ) -> tuple[int, list[dict[str, object]]]:
-        calls: list[dict[str, object]] = []
-
-        def record(plan: object, **kwargs: object):
-            calls.append(dict(kwargs))
-            return _summary() if summary is None else summary
-
-        self._stage_outcome(payload, outcome)
-        with mock.patch.object(supervisor_audit, "audit_terminal_run", record):
-            code = run_termination._terminalize_run(
-                exit_code=exit_code,
-                event_path=Path(str(payload["events_path"])),
-                payload=payload,
-                write_readiness_state=readiness_gate.write_readiness_state,
-                audit_context=self._context(payload),
-            )
-        return code, calls
 
     def test_finalizing_is_reachable_only_through_the_coordinator(self) -> None:
         """Structural, because commit failures and interrupts are hard to stage.
@@ -389,193 +264,6 @@ class TerminalizationCoordinatorTests(unittest.TestCase):
             self.assertEqual([], calls)
             self.assertEqual("findings", payload["assurance"]["state"])
 
-    def test_an_interrupted_audit_cancels_the_audit_and_nothing_else(self) -> None:
-        """The outcome and the exit code were decided before the audit ran."""
-        with tempfile.TemporaryDirectory() as tmp:
-            payload = self._payload(Path(tmp), ["--audit-harness", "claude"])
-
-            def interrupt(plan: object, **kwargs: object):
-                raise KeyboardInterrupt
-
-            self._stage_outcome(payload, "paused")
-            with mock.patch.object(supervisor_audit, "audit_terminal_run", interrupt):
-                code = run_termination._terminalize_run(
-                    exit_code=turn_execution_constants.INTERRUPTED_EXIT,
-                    event_path=Path(str(payload["events_path"])),
-                    payload=payload,
-                    write_readiness_state=readiness_gate.write_readiness_state,
-                    audit_context=self._context(payload),
-                )
-
-            self.assertEqual(turn_execution_constants.INTERRUPTED_EXIT, code)
-            assurance = payload["assurance"]
-            self.assertEqual("unavailable", assurance["state"])
-            self.assertEqual(supervisor_audit.REASON_INTERRUPTED, assurance["reason"])
-            # Terminalization still completed: the run has its terminal record.
-            record = read_jsonl(Path(str(payload["events_path"])))[-1]
-            self.assertEqual(events.RUN_FINISHED_EVENT, record["name"])
-            self.assertEqual("unavailable", record["payload"]["assurance"]["state"])
-
-    def test_an_interrupted_audit_turn_launches_no_second_attempt(self) -> None:
-        """The production path: the harness absorbs the Ctrl+C and returns."""
-        with tempfile.TemporaryDirectory() as tmp:
-            payload = self._payload(Path(tmp), ["--audit-harness", "claude"])
-            auditor = _ScriptedAuditor("", interrupted=True)
-
-            self._stage_outcome(payload, "complete")
-            with mock.patch.object(harnesses, "run_harness", auditor):
-                code = run_termination._terminalize_run(
-                    exit_code=1,
-                    event_path=Path(str(payload["events_path"])),
-                    payload=payload,
-                    write_readiness_state=readiness_gate.write_readiness_state,
-                    audit_context=self._context(payload),
-                )
-
-            self.assertEqual(1, code)
-            self.assertEqual(1, len(auditor.prompts))
-            assurance = payload["assurance"]
-            self.assertEqual("unavailable", assurance["state"])
-            self.assertEqual(supervisor_audit.REASON_INTERRUPTED, assurance["reason"])
-            self.assertEqual(
-                ["interrupted"],
-                [attempt["outcome"] for attempt in assurance["attempts"]],
-            )
-            record = read_jsonl(Path(str(payload["events_path"])))[-1]
-            self.assertEqual(events.RUN_FINISHED_EVENT, record["name"])
-
-    def test_the_finalization_phase_is_published_while_the_audit_runs(self) -> None:
-        """Otherwise a run holding the lock for an audit looks like a hang."""
-        with tempfile.TemporaryDirectory() as tmp:
-            payload = self._payload(Path(tmp), ["--audit-harness", "claude"])
-            event_path = Path(str(payload["events_path"]))
-            state_path = Path(str(payload["state_path"]))
-            live: list[dict[str, object]] = []
-
-            def record(plan: object, **kwargs: object):
-                persisted = json.loads(state_path.read_text(encoding="utf-8"))
-                live.append(
-                    {
-                        "finalization": persisted["active_finalization"],
-                        "events": [item["name"] for item in read_jsonl(event_path)],
-                    }
-                )
-                return _summary()
-
-            self._stage_outcome(payload, "stopped")
-            with mock.patch.object(supervisor_audit, "audit_terminal_run", record):
-                run_termination._terminalize_run(
-                    exit_code=0,
-                    event_path=event_path,
-                    payload=payload,
-                    write_readiness_state=readiness_gate.write_readiness_state,
-                    audit_context=self._context(payload),
-                )
-
-            self.assertEqual([events.FINALIZATION_STARTED_EVENT], live[0]["events"])
-            published = live[0]["finalization"]
-            assert isinstance(published, dict)
-            self.assertEqual(RUN_ID, published["run_id"])
-            self.assertEqual(
-                live_verification.FINALIZATION_PHASE_ASSURANCE_AUDIT, published["phase"]
-            )
-            # No cancel signal was supplied, so this phase advertises itself as
-            # visible but not cancellable.
-            self.assertFalse(published["cancellable"])
-
-            records = read_jsonl(event_path)
-            self.assertEqual(
-                [
-                    events.FINALIZATION_STARTED_EVENT,
-                    events.FINALIZATION_FINISHED_EVENT,
-                    events.RUN_FINISHED_EVENT,
-                ],
-                [item["name"] for item in records],
-            )
-            self.assertFalse(records[1]["payload"]["cancelled"])
-            self.assertIsNone(payload["active_finalization"])
-            persisted = json.loads(state_path.read_text(encoding="utf-8"))
-            self.assertIsNone(persisted["active_finalization"])
-
-    def test_an_abort_while_finalizing_cancels_the_audit_and_nothing_else(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            tmp_dir = Path(tmp)
-            payload = self._payload(tmp_dir, ["--audit-harness", "claude"])
-            payload["reason"] = "stopped"
-            event_path = Path(str(payload["events_path"]))
-            plan_dir = Path(str(payload["plan_dir"]))
-            context = self._context(payload)
-            abort = harnesses.AbortSignal()
-            persistence = run_persistence._RunPersistence()
-            mailbox_poll = run_coordination_mailbox_poll.MailboxPoll(
-                plan_dir=plan_dir,
-                state_dir_arg=str(tmp_dir / "state"),
-                control_state=run_control.RunControlState(current_harness="codex"),
-                seen_control_ids=set(),
-                payload=payload,
-                event_path=event_path,
-                control_payload=dict(payload["control"]),
-                persistence=persistence,
-                run_control_lock=threading.Lock(),
-                enabled=False,
-            )
-            mailbox_poll.set_abort(abort, finalization=True)
-
-            def enqueue_abort() -> None:
-                control_queue.append_command(
-                    plan_dir,
-                    control_queue.COMMAND_REQUEST_ABORT_TURN,
-                    state_dir=tmp_dir / "state",
-                    command_id="abort-during-finalization",
-                )
-
-            auditor = _AuditorAbortedMidTurn(enqueue_abort, "never read")
-            self._stage_outcome(payload, "stopped")
-            with (
-                mock.patch.object(harnesses, "run_harness", auditor),
-                mock.patch.object(
-                    live_verification, "_LiveFinalization", _fast_finalization()
-                ),
-            ):
-                code = run_termination._terminalize_run(
-                    exit_code=0,
-                    event_path=event_path,
-                    payload=payload,
-                    write_readiness_state=readiness_gate.write_readiness_state,
-                    persistence=persistence,
-                    audit_context=context,
-                    cancel=abort,
-                    poll=mailbox_poll,
-                )
-
-            self.assertEqual(0, code)
-            self.assertEqual(1, len(auditor.prompts))
-            actions = [
-                item["payload"]["action"]
-                for item in read_jsonl(event_path)
-                if item["name"] == events.RUN_CONTROL_EVENT
-            ]
-            self.assertIn(events.RUN_CONTROL_ACTION_FINALIZATION_ABORT_HONORED, actions)
-            # Cancelling the audit cancels only the audit.
-            assurance = payload["assurance"]
-            self.assertEqual("unavailable", assurance["state"])
-            self.assertEqual(supervisor_audit.REASON_INTERRUPTED, assurance["reason"])
-            self.assertEqual([], assurance["attempts"])
-            ledger = assurance_ledger.read_ledger(state_dir=context.ledger_state_dir)
-            self.assertEqual((), ledger.records)
-            self.assertEqual("stopped", payload["reason"])
-            self.assertTrue(payload["run_finished_at"])
-            self.assertIsNone(payload["active_finalization"])
-            finished = [
-                item
-                for item in read_jsonl(event_path)
-                if item["name"] == events.FINALIZATION_FINISHED_EVENT
-            ]
-            self.assertTrue(finished[0]["payload"]["cancelled"])
-            self.assertEqual(
-                events.RUN_FINISHED_EVENT, read_jsonl(event_path)[-1]["name"]
-            )
-
     def test_the_ledger_root_is_kept_apart_from_the_plan_state_directory(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             payload = self._payload(Path(tmp), ["--audit-harness", "claude"])
@@ -586,3 +274,7 @@ class TerminalizationCoordinatorTests(unittest.TestCase):
             self.assertEqual(context.state_dir, calls[0]["state_dir"])
             self.assertEqual(context.ledger_state_dir, calls[0]["ledger_state_dir"])
             self.assertNotEqual(context.state_dir, calls[0]["ledger_state_dir"])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -11,11 +11,11 @@ from .assurance_ledger import (
     RejectedLedgerRecord,
     follow_merge_chain,
 )
+from .assurance_models_closeout import Closeout
 from .assurance_models_findings import (
     Finding,
 )
 from .assurance_models_inbox import (
-    Closeout,
     Disposition,
     ImprovementPlanDraft,
     IssueKeptDistinct,

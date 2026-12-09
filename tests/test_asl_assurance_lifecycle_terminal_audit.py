@@ -5,14 +5,11 @@ from __future__ import annotations
 import json
 import subprocess
 import tempfile
-import unittest
 from pathlib import Path
 from unittest import mock
 
 from agent_session_loop import (
     assurance_ledger,
-    assurance_models_findings,
-    assurance_models_inbox,
     assurance_models_vocab,
     assurance_projection,
     events,
@@ -20,95 +17,18 @@ from agent_session_loop import (
     supervisor_audit,
     supervisor_audit_agent,
     supervisor_audit_evidence_input,
-    supervisor_audit_vocabulary,
 )
-from agent_session_loop.assurance_models_summary import AuditRole
 from tests.support_asl_assurance_lifecycle import (
     FIXED_CLOCK,
-    MUTATION_INVARIANT_KEY,
     RUN_ID,
     _all_clear_reply,
-    _RunHistory,
     _ScriptedAuditor,
 )
+from tests.support_asl_assurance_lifecycle_terminal import TerminalAuditFixture
 
 
-class TerminalAuditTests(_RunHistory, unittest.TestCase):
+class TerminalAuditTests(TerminalAuditFixture):
     """``audit_terminal_run`` produces artifacts, publishes, and never raises."""
-
-    def _plan(self, *, enabled: bool = True, role: bool = True):
-        config_values = supervisor_audit.AuditConfig(
-            enabled=enabled, harness="claude" if role else None, timeout_seconds=30
-        )
-        if not enabled:
-            return supervisor_audit.AuditPlan(
-                config=config_values,
-                role=None,
-                state="skipped",
-                reason=supervisor_audit.REASON_OPTED_OUT,
-            )
-        if not role:
-            return supervisor_audit.AuditPlan(
-                config=config_values,
-                role=None,
-                state="unavailable",
-                reason=supervisor_audit.REASON_NO_INDEPENDENT_ROLE,
-            )
-        return supervisor_audit.AuditPlan(
-            config=config_values,
-            role=AuditRole(
-                harness="claude",
-                implementation_harness="codex",
-                source="explicit",
-                timeout_seconds=30.0,
-            ),
-            state="pending",
-            reason=None,
-        )
-
-    def _audit(
-        self,
-        history: tuple[Path, Path, Path, Path],
-        auditor: _ScriptedAuditor | None = None,
-        *,
-        plan: object = None,
-    ):
-        workspace, plan_dir, state_dir, run_dir = history
-        return supervisor_audit.audit_terminal_run(
-            self._plan() if plan is None else plan,
-            run_id=RUN_ID,
-            run_dir=run_dir,
-            state_dir=state_dir,
-            plan_dir=plan_dir,
-            workspace_root=workspace,
-            repositories=("app",),
-            ledger_state_dir=state_dir.parent,
-            durable=False,
-            now=lambda: FIXED_CLOCK,
-            _run_harness_fn=auditor or _ScriptedAuditor("not json"),
-        )
-
-    def _auditor(self, history: tuple[Path, Path, Path, Path]) -> _ScriptedAuditor:
-        bundle = self._bundle(history, terminal_pending=True)
-        return _ScriptedAuditor(_all_clear_reply(bundle.evidence[0].locator))
-
-    def _mutating_auditor(
-        self, history: tuple[Path, Path, Path, Path]
-    ) -> _ScriptedAuditor:
-        """An auditor that writes into the workspace it may only read."""
-        workspace = history[0]
-        reply = _all_clear_reply(
-            self._bundle(history, terminal_pending=True).evidence[0].locator
-        )
-
-        class _MutatingAuditor(_ScriptedAuditor):
-            def __call__(self, name: str, **kwargs: object):
-                (workspace / "app" / "sneaked.txt").write_text(
-                    "written by the auditor\n", encoding="utf-8"
-                )
-                return super().__call__(name, **kwargs)
-
-        return _MutatingAuditor(reply)
 
     def test_an_all_clear_audit_writes_every_canonical_artifact(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -426,90 +346,6 @@ class TerminalAuditTests(_RunHistory, unittest.TestCase):
             self.assertEqual("unavailable", summary.state, summary.reason)
             self.assertEqual(supervisor_audit.REASON_WORKSPACE_CHANGED, summary.reason)
             self.assertTrue((workspace / "app" / "sneaked.txt").exists())
-
-    def test_unattributed_activity_publishes_availability_not_a_critical_breach(
-        self,
-    ) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            history = self._history(Path(tmp))
-            root = history[2].parent
-
-            summary = self._audit(history, self._mutating_auditor(history))
-
-            projection = assurance_projection.read_projection(state_dir=root)
-            self.assertEqual("unavailable", summary.state)
-            self.assertEqual(
-                ["workspace-changed"], [a.outcome for a in summary.attempts]
-            )
-            self.assertFalse(
-                any(
-                    i.finding.invariant_key == MUTATION_INVARIANT_KEY
-                    for i in projection.issues
-                )
-            )
-            self.assertTrue(summary.issue_ids)
-            self.assertEqual(summary.issue_ids, projection.run(RUN_ID).issue_ids)
-            for issue in projection.issues:
-                self.assertNotEqual("critical", issue.finding.severity)
-                self.assertIn("cannot identify who wrote", issue.finding.recommendation)
-            outcome = json.loads(
-                (history[3] / "supervisor-audit-attempt-1" / "outcome.json").read_text(
-                    encoding="utf-8"
-                )
-            )
-            self.assertEqual(
-                ["sneaked.txt"],
-                outcome["workspace_change"]["changed"]["app"]["untracked_added"],
-            )
-            self.assertEqual(1, len(summary.attempts))
-            self.assertEqual(
-                len(summary.issue_ids),
-                summary.new_issue_count + summary.recurring_issue_count,
-            )
-
-    def test_snapshot_activity_does_not_reopen_a_historical_mutation_issue(
-        self,
-    ) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            history = self._history(Path(tmp))
-            root = history[2].parent
-            prior = assurance_ledger.append_issue_observation(
-                assurance_models_inbox.IssueObservation(
-                    run_id="20260809T101112123456Z-1111",
-                    finding=assurance_models_findings.Finding(
-                        category="audit-integrity",
-                        component="supervisor-audit",
-                        invariant_key=MUTATION_INVARIANT_KEY,
-                        lane="mutation-commit-guards",
-                        severity="critical",
-                        summary="An earlier auditor changed repository evidence.",
-                        recommendation="Confirm the read-only profile is enforced.",
-                        evidence=(supervisor_audit_vocabulary.MUTATION_ARTIFACT_NAME,),
-                    ),
-                    observed_at="2026-08-09T10:11:12+00:00",
-                    audit_artifact=supervisor_audit_vocabulary.MUTATION_ARTIFACT_NAME,
-                ),
-                state_dir=root,
-            )
-            assurance_ledger.append_record(
-                assurance_ledger.KIND_ISSUE_DISPOSITION,
-                assurance_models_inbox.Disposition(
-                    issue_id=prior.issue_id,
-                    kind="resolve",
-                    recorded_at="2026-08-09T10:12:12+00:00",
-                ),
-                state_dir=root,
-            )
-
-            summary = self._audit(history, self._mutating_auditor(history))
-
-            self.assertNotIn(prior.issue_id, summary.issue_ids)
-            issue = assurance_projection.read_projection(state_dir=root).issue(
-                prior.issue_id
-            )
-            self.assertEqual("resolved", issue.state)
-            self.assertEqual(1, issue.occurrence_count)
-            self.assertEqual(0, summary.recurring_issue_count)
 
     def test_a_failed_publication_leaves_no_report_behind(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

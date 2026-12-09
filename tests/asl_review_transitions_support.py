@@ -13,11 +13,12 @@ from agent_session_loop import (
     review_continuation,
     review_repair,
     review_transitions,
+    review_transitions_models,
 )
 from agent_session_loop.transitions import IllegalTransitionError
 
 VERDICT_MACHINE = review_transitions.REVIEW_VERDICT_MACHINE
-CYCLE_MACHINE = review_transitions.REVIEW_CYCLE_MACHINE
+CYCLE_MACHINE = review_transitions_models.REVIEW_CYCLE_MACHINE
 
 
 def _delta(
@@ -26,8 +27,8 @@ def _delta(
     *,
     current_keys: tuple[str, ...] | None = None,
     previous_keys: tuple[str, ...] | None = None,
-) -> review_transitions.FindingDelta:
-    return review_transitions.diff_review_findings(
+) -> review_transitions_models.FindingDelta:
+    return review_transitions_models.diff_review_findings(
         fingerprints=current,
         repeat_keys=current if current_keys is None else current_keys,
         previous_fingerprints=previous,

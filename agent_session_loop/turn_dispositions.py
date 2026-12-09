@@ -99,6 +99,7 @@ from typing import Any
 
 from . import (
     handoff_correction,
+    handoff_correction_reopen,
     handoff_guards,
     harnesses,
     plans_models,
@@ -388,7 +389,7 @@ def settle_malformed_plan(
     if correction_evidence is not None:
         malformed_details["handoff_correction"] = correction_evidence
     reopened_snapshot, reopen_evidence = (
-        handoff_correction._reopen_uninspectable_handoff(
+        handoff_correction_reopen._reopen_uninspectable_handoff(
             plan_cache=ctx.plan_cache,
             before=before,
             session_id=session_id,

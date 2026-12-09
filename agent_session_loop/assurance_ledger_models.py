@@ -17,8 +17,8 @@ from .assurance_ledger_vocabulary import (
     LEDGER_SCHEMA_VERSION,
     LedgerKind,
 )
+from .assurance_models_closeout import Closeout
 from .assurance_models_inbox import (
-    Closeout,
     Disposition,
     ImprovementPlanDraft,
     IssueIdentityBinding,

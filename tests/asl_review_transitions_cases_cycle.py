@@ -9,10 +9,10 @@ class ClassifyReviewCycleTests(unittest.TestCase):
         *,
         outcome: Any = review.REVIEW_OUTCOME_FINDINGS,
         structured: bool = True,
-        delta: review_transitions.FindingDelta | None = None,
+        delta: review_transitions_models.FindingDelta | None = None,
         max_review_fix_cycles: int = 3,
         repairs_materialized: int = 0,
-    ) -> review_transitions.ReviewCycleTransition:
+    ) -> review_transitions_models.ReviewCycleTransition:
         return review_transitions.classify_review_cycle(
             outcome=outcome,
             structured=structured,
@@ -93,7 +93,7 @@ class ClassifyReviewCycleTests(unittest.TestCase):
 
     def test_every_settling_disposition_is_declared(self) -> None:
         self.assertEqual(
-            set(review_transitions.SETTLING_DISPOSITIONS),
+            set(review_transitions_models.SETTLING_DISPOSITIONS),
             {
                 review_continuation.REVIEW_CYCLE_DISPOSITION_ALL_CLEAR,
                 review_continuation.REVIEW_CYCLE_DISPOSITION_UNSTRUCTURED,
@@ -152,7 +152,7 @@ class ClassifyMaterializationTests(unittest.TestCase):
         reason: str | None = review_repair.REVIEW_REPAIR_REASON_OK,
         non_bypassable_blockers: tuple[str, ...] = (),
         allow_not_loop_ready: bool = False,
-    ) -> review_transitions.ReviewCycleTransition:
+    ) -> review_transitions_models.ReviewCycleTransition:
         return review_transitions.classify_materialization(
             ok=ok,
             reason=reason,

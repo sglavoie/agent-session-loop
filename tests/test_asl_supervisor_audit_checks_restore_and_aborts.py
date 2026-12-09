@@ -10,7 +10,6 @@ from typing import Any
 
 from agent_session_loop import (
     events,
-    state,
     supervisor_audit_checks,
     supervisor_audit_evidence_constants,
 )
@@ -20,81 +19,6 @@ from tests.support_supervisor_audit import RUN_ID
 
 class DeterministicCheckTests(checks_support.DeterministicCheckFixture):
     """Known failure modes reproduce as findings; a clean run passes every lane."""
-
-    def _aborted_a_turn(
-        self,
-        history: tuple[Path, Path, Path, Path],
-        *,
-        session: Any = 9,
-        turn_index: int = 4,
-        reason: str | None = "Operator requested immediate stop",
-        requested: bool = True,
-        requested_turn_index: int | None = None,
-        also_failed: tuple[tuple[Any, int], ...] = (),
-    ) -> None:
-        """Rewrite the run as one whose turn an operator killed mid-session.
-
-        ``requested`` false drops the request record the honored abort should
-        trace back to; ``requested_turn_index`` points the request at another
-        turn. ``also_failed`` names further session/turn pairs that failed and
-        which no abort accounts for.
-        """
-
-        state_dir = history[2]
-        payload = self._read_state(state_dir)
-        payload["ok"] = False
-        payload["reason"] = "abandoned"
-        self._write_state(state_dir, payload)
-        control = {
-            "run_id": RUN_ID,
-            "session": session,
-            "abort_reason": reason,
-            "abort_requested": True,
-        }
-        records: list[tuple[str, dict[str, Any]]] = [
-            ("run_started", {"run_id": RUN_ID})
-        ]
-        if requested:
-            records.append(
-                (
-                    events.RUN_CONTROL_EVENT,
-                    {
-                        **control,
-                        "action": events.RUN_CONTROL_ACTION_ABORT_TURN_REQUESTED,
-                        "turn_index": (
-                            turn_index
-                            if requested_turn_index is None
-                            else requested_turn_index
-                        ),
-                    },
-                )
-            )
-        records.append(
-            (
-                events.RUN_CONTROL_EVENT,
-                {
-                    **control,
-                    "action": events.RUN_CONTROL_ACTION_ABORT_TURN_HONORED,
-                    "turn_index": turn_index,
-                },
-            )
-        )
-        records.extend(
-            (
-                events.TURN_FINISHED_EVENT,
-                {
-                    "run_id": RUN_ID,
-                    "session": failed_session,
-                    "turn_index": failed_turn,
-                    "returncode": 137,
-                },
-            )
-            for failed_session, failed_turn in ((session, turn_index), *also_failed)
-        )
-        records.append(
-            ("run_finished", {"run_id": RUN_ID, "ok": False, "reason": "abandoned"})
-        )
-        self._write_events(state_dir, records)
 
     def test_an_unaccountable_restore_refusal_stays_visible(self) -> None:
         for defect in (
@@ -553,43 +477,6 @@ class DeterministicCheckTests(checks_support.DeterministicCheckFixture):
                     "identity-authority"
                 ],
             )
-
-    def test_findings_keep_one_fingerprint_across_relocated_runs(self) -> None:
-        fingerprints = []
-        for _ in range(2):
-            with tempfile.TemporaryDirectory() as tmp:
-                history = self._history(Path(tmp))
-                payload = self._read_state(history[2])
-                payload["review_harness"] = payload["harness"]
-                self._write_state(history[2], payload)
-
-                _, results = self._audit(history)
-                fingerprints.append(
-                    [
-                        item.fingerprint
-                        for item in supervisor_audit_checks.findings_from_results(
-                            results.values()
-                        )
-                    ]
-                )
-
-        self.assertEqual(1, len(fingerprints[0]))
-        self.assertEqual(fingerprints[0], fingerprints[1])
-
-    def test_every_cited_locator_is_declared_in_the_bundle(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            history = self._history(Path(tmp))
-            (history[3] / "turn-0001-01" / state.RESULT_FILE_NAME).unlink()
-
-            bundle, results = self._audit(history)
-            declared = {reference.locator for reference in bundle.evidence}
-
-            self.assertEqual(
-                len(supervisor_audit_checks.DETERMINISTIC_CHECK_SPECS), len(results)
-            )
-            for result in results.values():
-                self.assertTrue(result.evidence, result.check)
-                self.assertLessEqual(set(result.evidence), declared, result.check)
 
 
 if __name__ == "__main__":

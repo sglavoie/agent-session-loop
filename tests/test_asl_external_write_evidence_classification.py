@@ -11,6 +11,7 @@ from typing import Any
 
 from agent_session_loop import (
     external_write_evidence,
+    external_write_evidence_digests,
     repository_intent,
     workspaces,
 )
@@ -199,7 +200,7 @@ class UnclassifiedLaneTests(unittest.TestCase):
         sibling.mkdir()
         other = sibling / "record.json"
         other.write_text("{}")
-        before = external_write_evidence._capture_external_write_digests(
+        before = external_write_evidence_digests._capture_external_write_digests(
             (self.foreign_store,)
         )
         self.foreign_record.write_text('{"changed":true}')
@@ -229,7 +230,9 @@ class UnclassifiedLaneTests(unittest.TestCase):
     def test_redirecting_the_authorized_root_fails_closed(self) -> None:
         approved = self.root / "approved"
         approved.mkdir()
-        before = external_write_evidence._capture_external_write_digests((approved,))
+        before = external_write_evidence_digests._capture_external_write_digests(
+            (approved,)
+        )
         approved.rmdir()
         approved.symlink_to(self.foreign_store, target_is_directory=True)
         evidence = self._evidence(
@@ -294,8 +297,10 @@ class UnclassifiedLaneTests(unittest.TestCase):
     def test_a_control_plane_root_the_turn_never_named_is_still_compared(
         self,
     ) -> None:
-        digests_before = external_write_evidence._capture_external_write_digests(
-            (self.plan_dir,)
+        digests_before = (
+            external_write_evidence_digests._capture_external_write_digests(
+                (self.plan_dir,)
+            )
         )
         (self.plan_dir / "session-1.md").write_text("# one\n", encoding="utf-8")
 
