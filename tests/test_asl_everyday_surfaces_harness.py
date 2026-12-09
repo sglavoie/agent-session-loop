@@ -10,6 +10,7 @@ from agent_session_loop import (
     desktop_notify,
     events,
     harness_compatibility,
+    harness_compatibility_models,
     harness_local_evidence,
 )
 from tests.asl_everyday_surfaces_support import (
@@ -96,7 +97,7 @@ class LocalHarnessEvidenceTests(TempDirCase):
             "codex", "0.9.0", state_dir=self.state_dir
         )
         self.assertTrue(harness_local_evidence.proven(evidence))
-        unknown = harness_compatibility.Compatibility(
+        unknown = harness_compatibility_models.Compatibility(
             harness="codex",
             status="unknown",
             version="0.9.0",
@@ -123,7 +124,7 @@ class LocalHarnessEvidenceTests(TempDirCase):
         )
         assert evidence is not None
         self.assertFalse(evidence["in_use"])
-        unknown = harness_compatibility.Compatibility(
+        unknown = harness_compatibility_models.Compatibility(
             harness="copilot",
             status="unknown",
             version="1.0.105",
@@ -138,7 +139,7 @@ class LocalHarnessEvidenceTests(TempDirCase):
         used = harness_local_evidence.completed_turns(
             "codex", "0.9.9", state_dir=self.state_dir
         )
-        codex = harness_compatibility.Compatibility(
+        codex = harness_compatibility_models.Compatibility(
             harness="codex",
             status="unknown",
             version="0.9.9",

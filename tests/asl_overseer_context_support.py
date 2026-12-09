@@ -55,6 +55,7 @@ from agent_session_loop import (
     mailbox_snapshot,
     overseer_context,
     overseer_discovery,
+    overseer_discovery_inventory,
     overseer_policy_client,
     overseer_store_ledger,
     overseer_store_models,
@@ -271,7 +272,9 @@ class _Plan:
         return found
 
     def _candidate(self) -> overseer_discovery.Candidate | None:
-        inventory = overseer_discovery.build_inventory(state_dir=self.state_root)
+        inventory = overseer_discovery_inventory.build_inventory(
+            state_dir=self.state_root
+        )
         for candidate in inventory.candidates:
             if candidate.plan_dir == str(self.plan_dir):
                 return candidate

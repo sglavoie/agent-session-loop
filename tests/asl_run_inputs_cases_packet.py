@@ -11,7 +11,7 @@ class RepositoryIntentMessageTests(unittest.TestCase):
     }
 
     def test_without_a_migration_the_whole_repair_is_asked_for_by_hand(self) -> None:
-        message = run_inputs._repository_intent_message(self.report)
+        message = run_repository_intent._repository_intent_message(self.report)
 
         self.assertIn("run reaches 2 git repositories", message)
         self.assertIn("/repo/one, /repo/two", message)
@@ -25,7 +25,7 @@ class RepositoryIntentMessageTests(unittest.TestCase):
             next_commands=("asl prepare", "asl run"),
         )
 
-        message = run_inputs._repository_intent_message(
+        message = run_repository_intent._repository_intent_message(
             self.report, subject="task packet", registration=result
         )
 
@@ -41,7 +41,7 @@ class RepositoryIntentMessageTests(unittest.TestCase):
             detail="two checkouts share no common parent",
         )
 
-        message = run_inputs._repository_intent_message(
+        message = run_repository_intent._repository_intent_message(
             self.report, registration=result
         )
 
@@ -56,7 +56,7 @@ class TaskPacketIntentTests(unittest.TestCase):
     def test_every_artifact_the_packet_points_at_is_listed(self) -> None:
         plan_dir = Path("/plans/demo")
 
-        paths = run_inputs._task_packet_artifact_paths(plan_dir, "3", "2")
+        paths = run_repository_intent._task_packet_artifact_paths(plan_dir, "3", "2")
 
         self.assertEqual(
             (
@@ -70,7 +70,9 @@ class TaskPacketIntentTests(unittest.TestCase):
         )
 
     def test_a_first_session_lists_no_predecessor_handoff(self) -> None:
-        paths = run_inputs._task_packet_artifact_paths(Path("/plans/demo"), "1", None)
+        paths = run_repository_intent._task_packet_artifact_paths(
+            Path("/plans/demo"), "1", None
+        )
 
         self.assertEqual(4, len(paths))
 
@@ -82,7 +84,7 @@ class TaskPacketIntentTests(unittest.TestCase):
             plan_dir.mkdir()
             (plan_dir / "context.md").write_text("# Context\n", encoding="utf-8")
 
-            report = run_inputs._task_packet_repository_intent_report(
+            report = run_repository_intent._task_packet_repository_intent_report(
                 f"Work inside `{root / 'src'}`.\n",
                 root=root,
                 artifact_paths=(plan_dir / "context.md",),
@@ -105,7 +107,7 @@ class TaskPacketIntentTests(unittest.TestCase):
                 f"Also patch `{other / 'lib.py'}`.\n", encoding="utf-8"
             )
 
-            report = run_inputs._task_packet_repository_intent_report(
+            report = run_repository_intent._task_packet_repository_intent_report(
                 "Implement session 1.\n",
                 root=root,
                 artifact_paths=(expansion,),
@@ -126,7 +128,7 @@ class TaskPacketIntentTests(unittest.TestCase):
             plan_dir = root / "plan"
             plan_dir.mkdir()
 
-            report = run_inputs._task_packet_repository_intent_report(
+            report = run_repository_intent._task_packet_repository_intent_report(
                 f"Split from `{source / 'plan.md'}`.\n",
                 root=root,
                 artifact_paths=(),
@@ -158,7 +160,7 @@ class PlanStoreStateRootTests(unittest.TestCase):
             ("pending",),
             contracts_by_id={"1": block.replace("recipe runs", requirement)},
         )
-        return run_inputs._session_plan_store_state_root_report(
+        return run_repository_intent._session_plan_store_state_root_report(
             self.plan, "1", state_dir_arg=override, run_dir=self.run
         )
 
@@ -237,7 +239,7 @@ class PlanStoreStateRootTests(unittest.TestCase):
             + f'\n- Plan-store writes used --state-dir "{self.store}"\n'
         )
         self.assertIsNone(
-            run_inputs._session_plan_store_state_root_report(
+            run_repository_intent._session_plan_store_state_root_report(
                 self.plan, "1", state_dir_arg=str(self.effective), run_dir=self.run
             )
         )
@@ -245,7 +247,7 @@ class PlanStoreStateRootTests(unittest.TestCase):
     def test_no_contract_keeps_existing_behavior(self) -> None:
         write_plan(self.plan, ("pending",))
         self.assertIsNone(
-            run_inputs._session_plan_store_state_root_report(
+            run_repository_intent._session_plan_store_state_root_report(
                 self.plan, "1", state_dir_arg=None, run_dir=self.run
             )
         )

@@ -100,6 +100,7 @@ from typing import Any
 
 from agent_session_loop import (
     harness_compatibility,
+    harness_compatibility_models,
     harnesses,
     process_tree,
     redirect_ack,
@@ -309,7 +310,7 @@ class HarnessAcceptance:
         return sum(1 for r in self.results if r.status == STATUS_SKIPPED)
 
     def payload(self) -> dict[str, Any]:
-        policy = harness_compatibility.POLICY[self.harness]
+        policy = harness_compatibility_models.POLICY[self.harness]
         return {
             "harness": self.harness,
             "executable": self.executable,

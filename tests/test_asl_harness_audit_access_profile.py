@@ -9,8 +9,9 @@ from unittest import mock
 
 from agent_session_loop import (
     harness_codex,
-    harness_compatibility,
+    harness_compatibility_models,
     harness_copilot,
+    harness_version_probe,
     harnesses,
 )
 
@@ -292,9 +293,9 @@ class AuditAccessProfileTests(unittest.TestCase):
             with (
                 self.subTest(version=version),
                 mock.patch.object(
-                    harness_compatibility,
+                    harness_version_probe,
                     "probe_executable",
-                    return_value=harness_compatibility.Probe(
+                    return_value=harness_compatibility_models.Probe(
                         "copilot", "copilot", version, "", "probed"
                     ),
                 ) as probe,
@@ -314,9 +315,9 @@ class AuditAccessProfileTests(unittest.TestCase):
             with (
                 self.subTest(version=version),
                 mock.patch.object(
-                    harness_compatibility,
+                    harness_version_probe,
                     "probe_executable",
-                    return_value=harness_compatibility.Probe(
+                    return_value=harness_compatibility_models.Probe(
                         "copilot", "copilot", version, "", "probed"
                     ),
                 ),

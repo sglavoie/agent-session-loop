@@ -36,6 +36,7 @@ from agent_session_loop import (
     review,
     review_session_body,
     review_session_contract,
+    review_session_verify_source,
 )
 from tests.support import assert_no_runner_import
 
@@ -61,24 +62,24 @@ class GeneratedGateSourcePinTests(unittest.TestCase):
     def test_output_gate_source_is_byte_identical_to_the_pinned_fixture(self) -> None:
         self.assertEqual(
             _fixture("final-review-output-evidence-based"),
-            review_session_contract._GENERATED_REVIEW_VERIFY_SOURCE,
+            review_session_verify_source.GENERATED_REVIEW_VERIFY_SOURCE,
         )
 
     def test_artifact_gate_source_is_byte_identical_to_the_pinned_fixture(self) -> None:
         self.assertEqual(
             _fixture("final-review-artifact-consistent"),
-            review_session_contract._GENERATED_REVIEW_ARTIFACT_VERIFY_SOURCE,
+            review_session_verify_source.GENERATED_REVIEW_ARTIFACT_VERIFY_SOURCE,
         )
 
     def test_the_pinned_sources_are_the_lengths_the_extraction_measured(self) -> None:
         # A guard against a fixture and a constant drifting together, which
         # equality alone cannot catch.
         self.assertEqual(
-            2067, len(review_session_contract._GENERATED_REVIEW_VERIFY_SOURCE)
+            2067, len(review_session_verify_source.GENERATED_REVIEW_VERIFY_SOURCE)
         )
         self.assertEqual(
             4188,
-            len(review_session_contract._GENERATED_REVIEW_ARTIFACT_VERIFY_SOURCE),
+            len(review_session_verify_source.GENERATED_REVIEW_ARTIFACT_VERIFY_SOURCE),
         )
 
     def test_both_pinned_sources_compile(self) -> None:

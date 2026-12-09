@@ -348,7 +348,8 @@ widening a session's write scope.
 
 ### Contract teeth
 
-`asl contract-teeth` (`contract_teeth.py`, CLI in `contract_teeth_cli.py`)
+`asl contract-teeth` (`contract_teeth.py`, with `contract_teeth_models.py` and
+`contract_teeth_ranges.py`, CLI in `contract_teeth_cli.py`)
 runs a finished session's Verify recipe through the ordinary
 `verification_run.run_verification` against two scratch `git worktree`
 checkouts: the revision the session ended on and the one it started from.

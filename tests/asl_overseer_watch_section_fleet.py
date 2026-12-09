@@ -367,7 +367,7 @@ class FairServicingTests(unittest.TestCase):
         plan = fleet.write_run("plan-alpha")
         partial = overseer_discovery.Inventory(
             state_root=fleet.state_root,
-            candidates=overseer_discovery.build_inventory(
+            candidates=overseer_discovery_inventory.build_inventory(
                 state_dir=fleet.state_root
             ).candidates,
             warnings=("plan-beta: state record is unreadable",),

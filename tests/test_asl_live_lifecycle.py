@@ -15,7 +15,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from agent_session_loop import harness_compatibility
+from agent_session_loop import harness_compatibility, harness_version_probe
 from tests import asl_live_lifecycle as lifecycle
 from tests import asl_live_redirect_reporting as entry
 from tests.asl_live_lifecycle_process import (
@@ -33,8 +33,8 @@ class LifecycleAcceptanceTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
-        harness_compatibility.clear_probe_cache()
-        self.addCleanup(harness_compatibility.clear_probe_cache)
+        harness_version_probe.clear_probe_cache()
+        self.addCleanup(harness_version_probe.clear_probe_cache)
 
     def test_default_cannot_create_workspace_or_launch_paid_work(self) -> None:
         with (
@@ -266,6 +266,7 @@ class LifecycleAcceptanceTests(unittest.TestCase):
                 self.subTest(version_after=version_after),
                 mock.patch.object(
                     harness_compatibility,
+                    harness_version_probe,
                     "check_harness",
                     side_effect=[
                         compatibility("1.0.100"),

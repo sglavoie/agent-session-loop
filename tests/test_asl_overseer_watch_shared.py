@@ -58,6 +58,7 @@ from agent_session_loop import (
     clock,
     events,
     overseer_discovery,
+    overseer_discovery_inventory,
     overseer_policy_client,
     overseer_store_ledger,
     overseer_store_models,

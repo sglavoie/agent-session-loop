@@ -24,7 +24,7 @@ here opens a path for writing.
 Nothing here imports the runner. The plan directory, the state-dir argument,
 the run directory, the workspace root, the registered repository roots, the
 pre-turn digests and the turn's start time all enter as parameters, and the
-two collaborators this module needs -- ``run_inputs._runner_owned_roots`` and
+two collaborators this module needs -- ``run_repository_intent._runner_owned_roots`` and
 ``preflight_footprint.plan_provenance_exempt_roots`` -- are read at their owning
 modules, so no seam is required.
 
@@ -74,7 +74,7 @@ from . import (
     preflight_footprint,
     repository_intent,
     repository_intent_candidates,
-    run_inputs,
+    run_repository_intent,
     state,
     workspaces,
 )
@@ -533,11 +533,11 @@ def _control_plane_digest_roots(
 ) -> tuple[Path, ...]:
     """The control-plane trees digested entry by entry before and after a turn.
 
-    Narrower than :func:`run_inputs._runner_owned_roots`, which also names the
-    whole state root: this run's own plan directory, plan state directory, and run
-    directory are where a permitted control-plane mutation usually lands, and
-    each is small enough to expand. The state root itself is digested too, but
-    shallowly -- see :func:`_control_plane_shallow_digest_roots`.
+    Narrower than :func:`run_repository_intent._runner_owned_roots`, which also
+    names the whole state root: this run's own plan directory, plan state
+    directory, and run directory are where a permitted control-plane mutation
+    usually lands, and each is small enough to expand. The state root itself is
+    digested too, but shallowly -- see :func:`_control_plane_shallow_digest_roots`.
     """
     roots = [plan_dir, state.plan_state_dir(plan_dir, state_dir_arg)]
     if run_dir is not None:
@@ -579,7 +579,7 @@ def _turn_external_write_evidence(
         root=root,
         workspace_root=workspace_root,
         repository_roots=repository_roots,
-        control_plane_roots=run_inputs._runner_owned_roots(
+        control_plane_roots=run_repository_intent._runner_owned_roots(
             plan_dir, state_dir_arg, run_dir=run_dir
         ),
         provenance_roots=preflight_footprint.plan_provenance_exempt_roots(plan_dir),

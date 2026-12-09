@@ -15,7 +15,7 @@ from . import (
     intervention,
     overseer_checkpoint,
     overseer_decisions,
-    overseer_discovery,
+    overseer_discovery_inventory,
     overseer_dispatch,
     overseer_store_models,
     pause_policy,
@@ -154,7 +154,7 @@ class ResumeAdapter:
 
     authority: Authority
     state_dir: Path | None = None
-    build_inventory: BuildInventory = overseer_discovery.build_inventory
+    build_inventory: BuildInventory = overseer_discovery_inventory.build_inventory
     inspect_run: InspectRun = intervention.inspect_run
     probe: Probe = supervision_liveness.probe
     launch: Launch = launch_recovered_run
@@ -419,7 +419,7 @@ def adapters(
     *,
     authority: Authority,
     state_dir: Path | None = None,
-    build_inventory: BuildInventory = overseer_discovery.build_inventory,
+    build_inventory: BuildInventory = overseer_discovery_inventory.build_inventory,
     inspect_run: InspectRun = intervention.inspect_run,
     probe: Probe = supervision_liveness.probe,
     launch: Launch = launch_recovered_run,

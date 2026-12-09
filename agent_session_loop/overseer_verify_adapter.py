@@ -32,7 +32,7 @@ class VerifyAdapter:
 
     authority: Authority
     state_dir: Path | None = None
-    build_inventory: BuildInventory = overseer_discovery.build_inventory
+    build_inventory: BuildInventory = overseer_discovery_inventory.build_inventory
     inspect_run: InspectRun = intervention.inspect_run
     read_contract: ReadContract = contracts.read_completion_contract
     run_check: RunCheck = verification_checks.run_check
@@ -212,7 +212,7 @@ def adapters(
     *,
     authority: Authority,
     state_dir: Path | None = None,
-    build_inventory: BuildInventory = overseer_discovery.build_inventory,
+    build_inventory: BuildInventory = overseer_discovery_inventory.build_inventory,
     inspect_run: InspectRun = intervention.inspect_run,
     read_contract: ReadContract = contracts.read_completion_contract,
     run_check: RunCheck = verification_checks.run_check,

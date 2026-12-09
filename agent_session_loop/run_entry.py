@@ -96,6 +96,7 @@ from . import (
     run_inputs,
     run_outcome,
     run_prompts,
+    run_repository_intent,
     state,
     state_locks,
     turn_execution_constants,
@@ -248,7 +249,7 @@ def run_from_args(
     # Deliberately independent of `--allow-not-loop-ready`: the flag waives
     # readiness, and no readiness marking can stand in for the registry that
     # would have bound a second repository in the first place.
-    intent_report = run_inputs._run_repository_intent_report(
+    intent_report = run_repository_intent._run_repository_intent_report(
         initial_snapshot.plan_dir,
         verification_context,
         state_dir_arg=args.state_dir,

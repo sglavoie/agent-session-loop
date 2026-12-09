@@ -184,7 +184,7 @@ live model-control endpoint in v1.
 
 `asl harness-compat [--harness codex|claude|copilot ...] [--strict] [--json]`
 reports whether the installed harness CLIs fall inside the supported version
-window pinned in `agent_session_loop/harness_compatibility.py`. It uses no
+window pinned in `agent_session_loop/harness_compatibility_models.py`. It uses no
 model: the only subprocess it builds is `<executable> --version`, which is what
 makes it safe to schedule as a recurring CI smoke against every provider CLI.
 Unknown releases warn and known-incompatible releases block — default exit is 0
@@ -398,7 +398,7 @@ staleness check, and the no-model `asl harness-compat --json` policy check) and 
 macOS lane (lint plus `just test-all`, sliced across parallel jobs); and
 `harness-compatibility.yml` is a no-model-use
 `asl harness-compat` smoke that runs weekly and for changes to
-`agent_session_loop/harness_compatibility.py`. A failed test job uploads
+the `agent_session_loop/harness_*` compatibility modules. A failed test job uploads
 `.cache/run_suite_logs/`, the full output of every failed shard. The same
 recipes run locally, and CI installs its linters from the `dev` dependency
 group in `pyproject.toml` (`python3 -m pip install --group dev`), so install

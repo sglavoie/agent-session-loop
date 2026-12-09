@@ -103,7 +103,7 @@ EXCLUSIONS: tuple[Exclusion, ...] = (
 )
 
 #: ``overseer_policy_client.authorize`` and
-#: ``overseer_discovery.build_inventory``, as parameters. Injected rather than
+#: ``overseer_discovery_inventory.build_inventory``, as parameters. Injected rather than
 #: called through the module so a test can drive a whole fleet without an
 #: ``amx`` on PATH, and so the watcher's own logic is provable without one.
 Authorize = Callable[..., overseer_policy_client.Decision]

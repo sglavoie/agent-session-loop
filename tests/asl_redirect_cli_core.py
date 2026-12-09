@@ -198,7 +198,9 @@ class UnavailableControlTests(RedirectCliTestCase):
         facts = self.facts(payload)
 
         self.assertEqual(redirect_cli.EXIT_UNAVAILABLE, code)
-        self.assertEqual(redirect_admission.OUTCOME_UNAVAILABLE, facts["outcome"])
+        self.assertEqual(
+            redirect_admission_models.OUTCOME_UNAVAILABLE, facts["outcome"]
+        )
         self.assertEqual(redirect_cli.STAGE_BLOCKED, facts["stage"])
         self.assertEqual(
             redirect_store_vocab.REASON_URGENT_CHANNEL_UNAVAILABLE, payload["reason"]
@@ -246,7 +248,9 @@ class UnavailableControlTests(RedirectCliTestCase):
         code, payload = self.redirect("--text", FEEDBACK)
 
         self.assertEqual(redirect_cli.EXIT_REFUSED, code)
-        self.assertEqual(redirect_admission.REFUSE_NO_ACTIVE_RUN, payload["reason"])
+        self.assertEqual(
+            redirect_admission_models.REFUSE_NO_ACTIVE_RUN, payload["reason"]
+        )
         self.assertEqual((), self.journal().requests)
 
     def test_text_output_names_why_a_redirect_was_refused(self) -> None:
@@ -259,7 +263,7 @@ class UnavailableControlTests(RedirectCliTestCase):
 
         self.assertEqual(redirect_cli.EXIT_REFUSED, code)
         self.assertEqual("", out)
-        self.assertIn(redirect_admission.REFUSE_NO_ACTIVE_RUN, err)
+        self.assertIn(redirect_admission_models.REFUSE_NO_ACTIVE_RUN, err)
 
     def test_a_paused_run_is_sent_to_the_mailbox_instead(self) -> None:
         self.write_state(paused=True)
@@ -283,7 +287,7 @@ class UnavailableControlTests(RedirectCliTestCase):
         facts = self.facts(payload)
 
         self.assertEqual(redirect_cli.EXIT_UNRESOLVED, code)
-        self.assertEqual(redirect_admission.OUTCOME_UNCERTAIN, facts["outcome"])
+        self.assertEqual(redirect_admission_models.OUTCOME_UNCERTAIN, facts["outcome"])
         self.assertEqual(redirect_cli.STAGE_SUBMITTED, facts["stage"])
         operation_id = facts["operation_id"]
         self.assertIsNotNone(operation_id)
@@ -347,4 +351,4 @@ class UnavailableControlTests(RedirectCliTestCase):
         self.assertEqual(1, len(self.journal().requests))
 
 
-__all__ = ["io", "json", "os", "socket", "tempfile", "threading", "time", "unittest", "redirect_stderr", "redirect_stdout", "Path", "mock", "asl_cli", "clock", "events", "redirect_ack", "redirect_ack_attempt", "redirect_admission", "redirect_cli", "redirect_recovery", "redirect_store_carry", "redirect_store_delivery", "redirect_store_journal", "redirect_store_models", "redirect_store_requests", "redirect_store_validation", "redirect_store_vocab", "_write_lock_file", "_write_state_payload", "live_redirect_endpoint", "write_plan", "RUN_ID", "SESSION_ID", "FEEDBACK", "RedirectCliTestCase", "WiringTests", "SuccessfulRedirectTests", "UnavailableControlTests"]  # fmt: skip
+__all__ = ["io", "json", "os", "socket", "tempfile", "threading", "time", "unittest", "redirect_stderr", "redirect_stdout", "Path", "mock", "asl_cli", "clock", "events", "redirect_ack", "redirect_ack_attempt", "redirect_admission", "redirect_admission_models", "redirect_cli", "redirect_recovery", "redirect_store_carry", "redirect_store_delivery", "redirect_store_journal", "redirect_store_models", "redirect_store_requests", "redirect_store_validation", "redirect_store_vocab", "_write_lock_file", "_write_state_payload", "live_redirect_endpoint", "write_plan", "RUN_ID", "SESSION_ID", "FEEDBACK", "RedirectCliTestCase", "WiringTests", "SuccessfulRedirectTests", "UnavailableControlTests"]  # fmt: skip

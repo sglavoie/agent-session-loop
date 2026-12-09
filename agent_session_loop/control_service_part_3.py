@@ -120,7 +120,7 @@ def submit_correction(
             expected_target=target,
             wait_seconds=waited,
         )
-    except redirect_admission.RedirectAdmissionError as error:
+    except redirect_admission_models.RedirectAdmissionError as error:
         raise RedirectSubmitFailed(
             error.reason,
             error.message,

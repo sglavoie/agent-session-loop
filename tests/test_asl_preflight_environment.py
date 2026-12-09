@@ -10,7 +10,8 @@ from pathlib import Path
 from unittest import mock
 
 from agent_session_loop import (
-    harness_compatibility,
+    harness_compatibility_models,
+    harness_version_probe,
     plans_files,
     plans_models,
     plans_readiness,
@@ -141,9 +142,9 @@ class PreflightEnvironmentTests(unittest.TestCase):
         return target
 
     def test_env_harness_supported_version_is_silent(self) -> None:
-        harness_compatibility.clear_probe_cache()
-        self.addCleanup(harness_compatibility.clear_probe_cache)
-        latest = harness_compatibility.POLICY["codex"].latest
+        harness_version_probe.clear_probe_cache()
+        self.addCleanup(harness_version_probe.clear_probe_cache)
+        latest = harness_compatibility_models.POLICY["codex"].latest
         self._drop_versioned_harness(self.path_dir, "codex", f"codex-cli {latest}")
         with patched_env(PATH=str(self.path_dir)):
             report = preflight.run_environment_preflight(self.plan_dir, harness="codex")
@@ -154,8 +155,8 @@ class PreflightEnvironmentTests(unittest.TestCase):
         # An executable that reports nothing parseable is `unknown`. Preflight
         # must say so and still let the run start: yellow is a blocker here, so
         # the warning lane is green with the word "warning" in its message.
-        harness_compatibility.clear_probe_cache()
-        self.addCleanup(harness_compatibility.clear_probe_cache)
+        harness_version_probe.clear_probe_cache()
+        self.addCleanup(harness_version_probe.clear_probe_cache)
         path_str = self._path_with("codex")
         with patched_env(PATH=path_str):
             report = preflight.run_environment_preflight(self.plan_dir, harness="codex")
@@ -167,8 +168,8 @@ class PreflightEnvironmentTests(unittest.TestCase):
         self.assertEqual((), report.yellow_findings)
 
     def test_env_harness_known_incompatible_version_emits_red(self) -> None:
-        harness_compatibility.clear_probe_cache()
-        self.addCleanup(harness_compatibility.clear_probe_cache)
+        harness_version_probe.clear_probe_cache()
+        self.addCleanup(harness_version_probe.clear_probe_cache)
         self._drop_versioned_harness(self.path_dir, "codex", "codex-cli 0.1.0")
         with patched_env(PATH=str(self.path_dir)):
             report = preflight.run_environment_preflight(self.plan_dir, harness="codex")

@@ -334,7 +334,7 @@ class VocabularyTests(RedirectBridgeTestCase):
 
     def test_the_refusal_reasons_cover_admission_and_settlement(self) -> None:
         declared = set(self.schema_enum("RedirectReason"))
-        self.assertLessEqual(set(redirect_admission.REFUSAL_REASONS), declared)
+        self.assertLessEqual(set(redirect_admission_models.REFUSAL_REASONS), declared)
         self.assertLessEqual(set(redirect_store_vocab.SETTLEMENT_REASONS), declared)
 
     def test_a_redirect_status_is_not_an_operation_receipt_status(self) -> None:

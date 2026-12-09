@@ -181,7 +181,7 @@ class RunLoopDelegationTests(unittest.TestCase):
             "run_prompts.build_session_prompt",
             "write_guards_repair._pending_repair_child_continuation",
             "review_guard._repair_commit_preflight",
-            "run_inputs._task_packet_repository_intent_report",
+            "run_repository_intent._task_packet_repository_intent_report",
         }
         calls = {
             ast.unparse(node.func)

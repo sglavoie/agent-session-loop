@@ -29,7 +29,7 @@ class TargetInspectionTests(AdmissionTestCase):
             self.plan_dir, state_dir=self.state_dir
         )
 
-        self.assertEqual(redirect_admission.REFUSE_NO_ACTIVE_RUN, facts.refusal)
+        self.assertEqual(redirect_admission_models.REFUSE_NO_ACTIVE_RUN, facts.refusal)
 
     def test_a_paused_run_refuses_as_paused(self) -> None:
         """A paused run is answered through the mailbox; there is no turn to cut."""
@@ -40,7 +40,7 @@ class TargetInspectionTests(AdmissionTestCase):
             self.plan_dir, state_dir=self.state_dir
         )
 
-        self.assertEqual(redirect_admission.REFUSE_RUN_PAUSED, facts.refusal)
+        self.assertEqual(redirect_admission_models.REFUSE_RUN_PAUSED, facts.refusal)
 
     def test_a_finished_run_refuses(self) -> None:
         self.write_state(finished=True)
@@ -50,7 +50,7 @@ class TargetInspectionTests(AdmissionTestCase):
             self.plan_dir, state_dir=self.state_dir
         )
 
-        self.assertEqual(redirect_admission.REFUSE_NO_ACTIVE_RUN, facts.refusal)
+        self.assertEqual(redirect_admission_models.REFUSE_NO_ACTIVE_RUN, facts.refusal)
 
     def test_a_live_run_between_turns_refuses(self) -> None:
         self.write_state(active_turn={})
@@ -60,7 +60,7 @@ class TargetInspectionTests(AdmissionTestCase):
             self.plan_dir, state_dir=self.state_dir
         )
 
-        self.assertEqual(redirect_admission.REFUSE_NO_ACTIVE_TURN, facts.refusal)
+        self.assertEqual(redirect_admission_models.REFUSE_NO_ACTIVE_TURN, facts.refusal)
 
     def test_a_turn_from_another_run_is_not_this_runs_turn(self) -> None:
         self.write_state(
@@ -76,7 +76,7 @@ class TargetInspectionTests(AdmissionTestCase):
             self.plan_dir, state_dir=self.state_dir
         )
 
-        self.assertEqual(redirect_admission.REFUSE_NO_ACTIVE_TURN, facts.refusal)
+        self.assertEqual(redirect_admission_models.REFUSE_NO_ACTIVE_TURN, facts.refusal)
 
     def test_a_malformed_turn_index_is_not_trusted(self) -> None:
         for turn_index in (0, -1, "1", True, None):
@@ -95,7 +95,7 @@ class TargetInspectionTests(AdmissionTestCase):
                 )
 
                 self.assertEqual(
-                    redirect_admission.REFUSE_NO_ACTIVE_TURN, facts.refusal
+                    redirect_admission_models.REFUSE_NO_ACTIVE_TURN, facts.refusal
                 )
 
     def test_a_review_turn_refuses_as_a_terminal_audit(self) -> None:
@@ -107,7 +107,7 @@ class TargetInspectionTests(AdmissionTestCase):
             self.plan_dir, state_dir=self.state_dir
         )
 
-        self.assertEqual(redirect_admission.REFUSE_TERMINAL_AUDIT, facts.refusal)
+        self.assertEqual(redirect_admission_models.REFUSE_TERMINAL_AUDIT, facts.refusal)
         self.assertEqual("review", facts.session_kind)
 
     def test_a_remotely_owned_lock_makes_the_run_not_live_at_all(self) -> None:
@@ -125,7 +125,7 @@ class TargetInspectionTests(AdmissionTestCase):
             self.plan_dir, state_dir=self.state_dir
         )
 
-        self.assertEqual(redirect_admission.REFUSE_NO_ACTIVE_RUN, facts.refusal)
+        self.assertEqual(redirect_admission_models.REFUSE_NO_ACTIVE_RUN, facts.refusal)
 
     def test_a_lock_whose_owner_is_gone_makes_the_run_not_live(self) -> None:
         self.write_state()
@@ -135,7 +135,7 @@ class TargetInspectionTests(AdmissionTestCase):
             self.plan_dir, state_dir=self.state_dir
         )
 
-        self.assertEqual(redirect_admission.REFUSE_NO_ACTIVE_RUN, facts.refusal)
+        self.assertEqual(redirect_admission_models.REFUSE_NO_ACTIVE_RUN, facts.refusal)
 
     def test_a_lock_that_changes_between_the_two_reads_refuses(self) -> None:
         """Run state is read first and the lock second, so this fails closed.
@@ -146,8 +146,8 @@ class TargetInspectionTests(AdmissionTestCase):
         on its way.
         """
         cases = {
-            redirect_admission.REFUSE_REMOTE_OWNER: {"hostname": "another-host"},
-            redirect_admission.REFUSE_STALE_LOCK: {"pid": 4_242_424},
+            redirect_admission_models.REFUSE_REMOTE_OWNER: {"hostname": "another-host"},
+            redirect_admission_models.REFUSE_STALE_LOCK: {"pid": 4_242_424},
         }
         original = redirect_admission.intervention.inspect_run
         self.addCleanup(
@@ -182,7 +182,7 @@ class TargetInspectionTests(AdmissionTestCase):
         )
 
         self.assertEqual(
-            redirect_admission.REFUSE_URGENT_CHANNEL_UNAVAILABLE, facts.refusal
+            redirect_admission_models.REFUSE_URGENT_CHANNEL_UNAVAILABLE, facts.refusal
         )
 
     def test_a_named_target_that_no_longer_matches_refuses_as_stale(self) -> None:
@@ -196,7 +196,7 @@ class TargetInspectionTests(AdmissionTestCase):
             ),
         )
 
-        self.assertEqual(redirect_admission.REFUSE_STALE_TARGET, facts.refusal)
+        self.assertEqual(redirect_admission_models.REFUSE_STALE_TARGET, facts.refusal)
 
     def test_inspection_writes_nothing(self) -> None:
         self.make_live_run()
@@ -210,13 +210,15 @@ class TargetInspectionTests(AdmissionTestCase):
         )
 
     def test_an_unusable_plan_directory_raises_rather_than_refuses(self) -> None:
-        with self.assertRaises(redirect_admission.RedirectAdmissionError) as caught:
+        with self.assertRaises(
+            redirect_admission_models.RedirectAdmissionError
+        ) as caught:
             redirect_admission.inspect_target(
                 self.plan_dir / "no" / "such\0path", state_dir=self.state_dir
             )
 
         self.assertEqual(
-            redirect_admission.REFUSE_INVALID_PLAN, caught.exception.reason
+            redirect_admission_models.REFUSE_INVALID_PLAN, caught.exception.reason
         )
 
 
@@ -229,21 +231,23 @@ class RefusalTests(AdmissionTestCase):
 
         outcome = self.submit()
 
-        self.assertEqual(redirect_admission.OUTCOME_UNAVAILABLE, outcome.outcome)
+        self.assertEqual(redirect_admission_models.OUTCOME_UNAVAILABLE, outcome.outcome)
         self.assertEqual(
-            redirect_admission.REFUSE_URGENT_CHANNEL_UNAVAILABLE, outcome.reason
+            redirect_admission_models.REFUSE_URGENT_CHANNEL_UNAVAILABLE, outcome.reason
         )
         self.assertFalse(outcome.persisted)
         self.assertNothingPersisted()
 
     def test_every_run_state_refusal_persists_nothing(self) -> None:
         cases = {
-            redirect_admission.REFUSE_NO_ACTIVE_RUN: lambda: None,
-            redirect_admission.REFUSE_RUN_PAUSED: lambda: self.write_state(paused=True),
-            redirect_admission.REFUSE_TERMINAL_AUDIT: lambda: self.write_state(
+            redirect_admission_models.REFUSE_NO_ACTIVE_RUN: lambda: None,
+            redirect_admission_models.REFUSE_RUN_PAUSED: lambda: self.write_state(
+                paused=True
+            ),
+            redirect_admission_models.REFUSE_TERMINAL_AUDIT: lambda: self.write_state(
                 session_kind="review"
             ),
-            redirect_admission.REFUSE_NO_ACTIVE_TURN: lambda: self.write_state(
+            redirect_admission_models.REFUSE_NO_ACTIVE_TURN: lambda: self.write_state(
                 active_turn={}
             ),
         }
@@ -255,7 +259,9 @@ class RefusalTests(AdmissionTestCase):
 
                 outcome = self.submit()
 
-                self.assertEqual(redirect_admission.OUTCOME_REJECTED, outcome.outcome)
+                self.assertEqual(
+                    redirect_admission_models.OUTCOME_REJECTED, outcome.outcome
+                )
                 self.assertEqual(reason, outcome.reason)
                 self.assertFalse(outcome.persisted)
                 self.assertNothingPersisted()
@@ -266,11 +272,11 @@ class RefusalTests(AdmissionTestCase):
         self.write_lock(hostname="another-host", redirect_endpoint="/elsewhere.fifo")
 
         self.assertEqual(
-            redirect_admission.OUTCOME_REJECTED,
+            redirect_admission_models.OUTCOME_REJECTED,
             self.submit().outcome,
         )
-        for reason in redirect_admission.UNAVAILABLE_REASONS:
-            self.assertIn(reason, redirect_admission.REFUSAL_REASONS)
+        for reason in redirect_admission_models.UNAVAILABLE_REASONS:
+            self.assertIn(reason, redirect_admission_models.REFUSAL_REASONS)
 
     def test_a_stale_named_target_is_refused_without_persisting(self) -> None:
         self.make_live_run(turn_index=4)
@@ -279,8 +285,8 @@ class RefusalTests(AdmissionTestCase):
             expected_target=redirect_store_models.RedirectTarget(RUN_ID, "session-9", 3)
         )
 
-        self.assertEqual(redirect_admission.OUTCOME_REJECTED, outcome.outcome)
-        self.assertEqual(redirect_admission.REFUSE_STALE_TARGET, outcome.reason)
+        self.assertEqual(redirect_admission_models.OUTCOME_REJECTED, outcome.outcome)
+        self.assertEqual(redirect_admission_models.REFUSE_STALE_TARGET, outcome.reason)
         self.assertNothingPersisted()
 
     def test_malformed_feedback_raises_before_the_run_is_even_read(self) -> None:
@@ -291,7 +297,7 @@ class RefusalTests(AdmissionTestCase):
     def test_an_out_of_range_wait_is_refused(self) -> None:
         self.make_live_run()
 
-        for wait in (-1.0, redirect_admission.MAX_ACCEPTANCE_WAIT_SECONDS + 1):
-            with self.assertRaises(redirect_admission.RedirectAdmissionError):
+        for wait in (-1.0, redirect_admission_models.MAX_ACCEPTANCE_WAIT_SECONDS + 1):
+            with self.assertRaises(redirect_admission_models.RedirectAdmissionError):
                 self.submit(wait_seconds=wait)
         self.assertNothingPersisted()

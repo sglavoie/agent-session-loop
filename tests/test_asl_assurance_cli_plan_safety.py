@@ -8,6 +8,8 @@ from pathlib import Path
 
 from agent_session_loop import assurance_draft as draft
 from agent_session_loop import (
+    assurance_draft_evidence,
+    assurance_draft_models,
     state,
 )
 from tests import support_asl_assurance_cli as fixtures
@@ -27,10 +29,13 @@ class AssurancePlanTests(fixtures.AssurancePlanCase):
         self.assertIsNone(call["plan_dir"])
         self.assertFalse(call["unsafe_bypass"])
         self.assertEqual("audit-read-only", call["access"].name)
-        self.assertEqual(draft.DEFAULT_DRAFT_TIMEOUT_SECONDS, call["timeout"])
+        self.assertEqual(
+            assurance_draft_models.DEFAULT_DRAFT_TIMEOUT_SECONDS, call["timeout"]
+        )
         self.assertNotIn(self.state_dir, call["cwd"].parents)
         self.assertEqual(
-            tuple(draft.draft_read_roots([])), call["access"].read_roots[-2:]
+            tuple(assurance_draft_evidence.draft_read_roots([])),
+            call["access"].read_roots[-2:],
         )
 
     def test_the_prompt_carries_the_issue_and_forbids_running_anything(self) -> None:
@@ -45,7 +50,7 @@ class AssurancePlanTests(fixtures.AssurancePlanCase):
         self.assertIn(fixtures.RUN_ID, prompt)
         self.assertIn("asl run", prompt)
         self.assertIn("any change refuses the draft outright", prompt)
-        for section in draft.REQUIRED_SECTIONS:
+        for section in assurance_draft_models.REQUIRED_SECTIONS:
             self.assertIn(f"- ## {section}", prompt)
 
     def test_the_drafter_reads_the_run_directories_holding_its_evidence(self) -> None:
@@ -117,14 +122,17 @@ class AssurancePlanTests(fixtures.AssurancePlanCase):
 
     def test_drafting_cannot_reach_the_commands_that_change_a_repository(self) -> None:
         """The refusal to self-modify is enforced by the import graph, not a rule."""
-        tree = ast.parse(Path(draft.__file__).read_text(encoding="utf-8"))
+        draft_files = sorted(Path(draft.__file__).parent.glob("assurance_draft*.py"))
         siblings: set[str] = set()
-        for node in ast.walk(tree):
-            if isinstance(node, ast.ImportFrom) and node.level:
-                if node.module is None:
-                    siblings.update(alias.name for alias in node.names)
-                else:
-                    siblings.add(node.module.split(".")[0])
+        for draft_file in draft_files:
+            tree = ast.parse(draft_file.read_text(encoding="utf-8"))
+            for node in ast.walk(tree):
+                if isinstance(node, ast.ImportFrom) and node.level:
+                    if node.module is None:
+                        siblings.update(alias.name for alias in node.names)
+                    else:
+                        siblings.add(node.module.split(".")[0])
+        siblings -= {path.stem for path in draft_files}
 
         self.assertEqual(
             {
@@ -144,7 +152,7 @@ class AssurancePlanTests(fixtures.AssurancePlanCase):
             },
             siblings,
         )
-        source = Path(draft.__file__).read_text(encoding="utf-8")
+        source = "".join(path.read_text(encoding="utf-8") for path in draft_files)
         for forbidden in ("subprocess", "git_ops", "runner", "plans", "authoring"):
             self.assertNotIn(f"import {forbidden}", source)
 

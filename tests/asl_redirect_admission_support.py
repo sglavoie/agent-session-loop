@@ -23,6 +23,7 @@ from agent_session_loop import (
     clock,
     control_signal,
     redirect_admission,
+    redirect_admission_models,
     redirect_store_journal,
     redirect_store_models,
     redirect_store_requests,
@@ -122,7 +123,7 @@ class AdmissionTestCase(unittest.TestCase):
         self.write_lock(redirect_endpoint=endpoint)
         return endpoint
 
-    def submit(self, **kwargs) -> redirect_admission.SubmissionOutcome:
+    def submit(self, **kwargs) -> redirect_admission_models.SubmissionOutcome:
         params = {
             "feedback": "stop and re-read the session contract",
             "state_dir": self.state_dir,
@@ -151,6 +152,7 @@ __all__ = [
     "clock",
     "control_signal",
     "redirect_admission",
+    "redirect_admission_models",
     "redirect_store_journal",
     "redirect_store_models",
     "redirect_store_requests",

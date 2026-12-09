@@ -11,6 +11,7 @@ from agent_session_loop import (
     overseer_cli,
     overseer_decisions,
     overseer_discovery,
+    overseer_discovery_inventory,
     overseer_dispatch,
     overseer_policy_client,
     overseer_resume,
@@ -169,7 +170,9 @@ class _WorldCase(unittest.TestCase):
     # -- reading the world back --------------------------------------------
 
     def _candidate(self, plan: Path | None = None) -> overseer_discovery.Candidate:
-        inventory = overseer_discovery.build_inventory(state_dir=self.world.state_root)
+        inventory = overseer_discovery_inventory.build_inventory(
+            state_dir=self.world.state_root
+        )
         wanted = str(plan or self.plan)
         return next(item for item in inventory.candidates if item.plan_dir == wanted)
 

@@ -1,4 +1,4 @@
-"""Boundary tests for `agent_session_loop.session_verification`.
+"""Boundary tests for `session_verification` and `review_verdict_gate`.
 
 The behavioural coverage of the two gates is end to end and lives where it
 always has: `tests/test_asl_run_verification_enforcement.py` drives real contracts
@@ -36,6 +36,7 @@ from agent_session_loop import (
     handoff_guards,
     plans_snapshot,
     review_transitions,
+    review_verdict_gate,
     run_persistence,
     run_reporting,
     runner,
@@ -62,6 +63,15 @@ MOVED_FUNCTIONS = (
     "_reinspect_after_revert",
     "_reinspect_after_plan_mutation",
 )
+
+#: Which module owns each moved function: the verdict gate has its own module,
+#: and it reaches the re-read through `session_verification`.
+OWNERS = {
+    "_enforce_review_verdict": review_verdict_gate,
+    "_enforce_session_verification": session_verification,
+    "_reinspect_after_revert": session_verification,
+    "_reinspect_after_plan_mutation": session_verification,
+}
 
 #: The two gates, which are the only functions here that take the seam and the
 #: only ones that can refuse a turn.
@@ -128,18 +138,20 @@ class SessionVerificationBoundaryTests(unittest.TestCase):
     """The module is runner-free, aliased nowhere, and writes in two places."""
 
     def setUp(self) -> None:
-        source_path = Path(session_verification.__file__ or "")
-        self.source = source_path.read_text(encoding="utf-8")
-        self.tree = ast.parse(self.source)
+        self.tree = ast.Module(body=[], type_ignores=[])
+        for module in (session_verification, review_verdict_gate):
+            source = Path(module.__file__ or "").read_text(encoding="utf-8")
+            self.tree.body.extend(ast.parse(source).body)
 
     def test_the_module_does_not_import_the_runner(self) -> None:
         assert_no_runner_import(self, session_verification)
+        assert_no_runner_import(self, review_verdict_gate)
 
     def test_the_runner_keeps_no_alias_for_the_moved_symbols(self) -> None:
         for name in MOVED_FUNCTIONS:
             with self.subTest(name=name):
                 self.assertFalse(hasattr(runner, name))
-                self.assertTrue(hasattr(session_verification, name))
+                self.assertTrue(hasattr(OWNERS[name], name))
 
     def test_the_module_owns_exactly_the_symbols_the_session_moved(self) -> None:
         defined = {
@@ -222,7 +234,7 @@ class SeamTests(unittest.TestCase):
 
     def test_the_seam_is_required_keyword_only_on_both_gates(self) -> None:
         for name in ENFORCEMENT_FUNCTIONS:
-            signature = inspect.signature(getattr(session_verification, name))
+            signature = inspect.signature(getattr(OWNERS[name], name))
             for seam in SEAM_PARAMETERS:
                 with self.subTest(name=name, seam=seam):
                     parameter = signature.parameters[seam]
@@ -262,9 +274,9 @@ class SeamTests(unittest.TestCase):
             func = node.func
             if not isinstance(func, ast.Attribute):
                 continue
-            if (
-                not isinstance(func.value, ast.Name)
-                or func.value.id != "session_verification"
+            if not isinstance(func.value, ast.Name) or func.value.id not in (
+                "session_verification",
+                "review_verdict_gate",
             ):
                 continue
             if func.attr not in ENFORCEMENT_FUNCTIONS:
@@ -323,7 +335,7 @@ class VerifyThenProgressThenLedgersTests(unittest.TestCase):
         verify, _, _ = self.positions()
         self.assertLess(
             verify,
-            self.source.index("session_verification._enforce_review_verdict("),
+            self.source.index("review_verdict_gate._enforce_review_verdict("),
         )
 
 
@@ -331,7 +343,7 @@ class RefusalShapeTests(unittest.TestCase):
     """A refusal reverts, re-reads, records, and pauses, in that order."""
 
     def _source(self, name: str) -> str:
-        return inspect.getsource(getattr(session_verification, name))
+        return inspect.getsource(getattr(OWNERS[name], name))
 
     def test_every_refusal_reverts_rereads_writes_records_then_pauses(self) -> None:
         for name in ENFORCEMENT_FUNCTIONS:

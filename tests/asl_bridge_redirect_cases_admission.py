@@ -53,7 +53,7 @@ class SubmissionTests(RedirectBridgeTestCase):
         self.assertEqual([], problems(response, "redirect_receipt_response"))
         self.assertTrue(response["ok"])
         result = response["result"]
-        self.assertEqual(redirect_admission.OUTCOME_ACCEPTED, result["outcome"])
+        self.assertEqual(redirect_admission_models.OUTCOME_ACCEPTED, result["outcome"])
         self.assertEqual("amx-op-9c31aa", result["operation_id"])
         self.assertFalse(result["replayed"])
         self.assertEqual(self.target().to_payload(), result["target"])
@@ -96,8 +96,10 @@ class SubmissionTests(RedirectBridgeTestCase):
             }
         )["result"]
 
-        self.assertEqual(redirect_admission.OUTCOME_REJECTED, result["outcome"])
-        self.assertEqual(redirect_admission.REFUSE_STALE_TARGET, result["reason"])
+        self.assertEqual(redirect_admission_models.OUTCOME_REJECTED, result["outcome"])
+        self.assertEqual(
+            redirect_admission_models.REFUSE_STALE_TARGET, result["reason"]
+        )
         # Refused before anything was written, so the correction is still the
         # client's to reissue against the turn the run is actually on.
         self.assertEqual((), self.journal().requests)
@@ -123,7 +125,9 @@ class SubmissionTests(RedirectBridgeTestCase):
 
         result = self.submit()["result"]
 
-        self.assertEqual(redirect_admission.OUTCOME_UNAVAILABLE, result["outcome"])
+        self.assertEqual(
+            redirect_admission_models.OUTCOME_UNAVAILABLE, result["outcome"]
+        )
         self.assertEqual(
             redirect_store_vocab.REASON_URGENT_CHANNEL_UNAVAILABLE, result["reason"]
         )
@@ -244,14 +248,14 @@ class FieldBoundTests(RedirectBridgeTestCase):
         self.live_run()
 
         response = self.submit(
-            wait_seconds=redirect_admission.MAX_ACCEPTANCE_WAIT_SECONDS + 1
+            wait_seconds=redirect_admission_models.MAX_ACCEPTANCE_WAIT_SECONDS + 1
         )
 
         self.assertEqual(
             bridge_protocol.ERROR_INVALID_REQUEST, response["error"]["code"]
         )
         self.assertEqual(
-            str(redirect_admission.MAX_ACCEPTANCE_WAIT_SECONDS),
+            str(redirect_admission_models.MAX_ACCEPTANCE_WAIT_SECONDS),
             response["error"]["details"]["maximum"],
         )
         self.assertEqual((), self.journal().requests)
@@ -283,7 +287,7 @@ class FieldBoundTests(RedirectBridgeTestCase):
         params.pop("wait_seconds")
 
         self.assertEqual(
-            redirect_admission.ACCEPTANCE_WAIT_SECONDS,
+            redirect_admission_models.ACCEPTANCE_WAIT_SECONDS,
             session._redirect_wait_seconds(params),
         )
 

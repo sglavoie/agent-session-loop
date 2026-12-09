@@ -213,6 +213,7 @@ def assurance_plan_from_args(args: argparse.Namespace) -> int:
     # every browsing command in this module must stay able to read a ledger
     # without loading the machinery that can run one.
     from . import assurance_draft as draft
+    from . import assurance_draft_models as draft_models
 
     def refuse(reason: str, error: str) -> int:
         return _print_error(
@@ -232,13 +233,13 @@ def assurance_plan_from_args(args: argparse.Namespace) -> int:
             harness_model=args.harness_model,
             effort=args.effort,
             timeout_seconds=(
-                draft.DEFAULT_DRAFT_TIMEOUT_SECONDS
+                draft_models.DEFAULT_DRAFT_TIMEOUT_SECONDS
                 if args.timeout is None
                 else args.timeout
             ),
             state_dir=args.state_dir,
         )
-    except draft.DraftError as error:
+    except draft_models.DraftError as error:
         return refuse(error.reason, str(error))
     except ledger.LedgerError as error:
         # Ahead of its base class, or a ledger failure reads as a bad issue id.

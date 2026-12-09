@@ -8,7 +8,7 @@ from agent_session_loop import control_rules as controls
 from agent_session_loop import (
     control_service,
     intervention,
-    redirect_admission,
+    redirect_admission_models,
     redirect_cli,
     redirect_recovery,
     redirect_store_carry,
@@ -157,7 +157,9 @@ class CorrectionTests(ControlsTestCase):
             }
         )
 
-        self.assertEqual(redirect_admission.REFUSE_STALE_TARGET, submission.reason)
+        self.assertEqual(
+            redirect_admission_models.REFUSE_STALE_TARGET, submission.reason
+        )
         self.assertFalse(submission.persisted)
         self.assertEqual((), self.journal().requests)
 
@@ -192,7 +194,8 @@ class CorrectionTests(ControlsTestCase):
         submission = self.submit()
 
         self.assertEqual(
-            redirect_admission.REFUSE_URGENT_CHANNEL_UNAVAILABLE, submission.reason
+            redirect_admission_models.REFUSE_URGENT_CHANNEL_UNAVAILABLE,
+            submission.reason,
         )
         self.assertFalse(submission.persisted)
         self.assertFalse(submission.accepted)

@@ -22,6 +22,7 @@ from agent_session_loop import (
     overseer_context,
     overseer_decisions,
     overseer_discovery,
+    overseer_discovery_inventory,
     overseer_dispatch,
     overseer_mailbox,
     overseer_resume,
@@ -251,7 +252,7 @@ class InvocationWorkflowTests(_OverseerCase):
     # -- helpers -----------------------------------------------------------
 
     def _candidate(self) -> overseer_discovery.Candidate:
-        inventory = overseer_discovery.build_inventory(
+        inventory = overseer_discovery_inventory.build_inventory(
             state_dir=str(self.fleet.state_root)
         )
         return next(
@@ -482,12 +483,12 @@ class ExitStatusTests(_OverseerCase):
 
     def test_text_scan_labels_a_record_it_could_not_read(self) -> None:
         """A state dir with no record names no plan; it must not print None."""
-        unobserved = overseer_discovery._unobserved(
+        unobserved = overseer_discovery_inventory._unobserved(
             Path("/tmp/state/plan-key"), overseer_discovery.Ownership.unowned()
         )
 
         def build_inventory(**kwargs: Any) -> overseer_discovery.Inventory:
-            inventory = overseer_discovery.build_inventory(**kwargs)
+            inventory = overseer_discovery_inventory.build_inventory(**kwargs)
             return overseer_discovery.Inventory(
                 state_root=inventory.state_root,
                 candidates=(unobserved,),
@@ -515,7 +516,7 @@ class ExitStatusTests(_OverseerCase):
 
     def _partial_seams(self) -> overseer_cli.Seams:
         def build_inventory(**kwargs: Any) -> overseer_discovery.Inventory:
-            inventory = overseer_discovery.build_inventory(**kwargs)
+            inventory = overseer_discovery_inventory.build_inventory(**kwargs)
             return overseer_discovery.Inventory(
                 state_root=inventory.state_root,
                 candidates=inventory.candidates,

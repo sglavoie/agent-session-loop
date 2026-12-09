@@ -16,7 +16,7 @@ from .asl_cli_parser_subcommand_registration_support import (
     prepare_expand_ingest,
     prepare_models,
     redirect_ack,
-    redirect_admission,
+    redirect_admission_models,
     redirect_store_vocab,
     repository_registration,
     retention_projection,
@@ -215,11 +215,11 @@ class ParserSubcommandRegistrationTests(ParserSubcommandRegistrationTestsBase):
             cli_defaults._REDIRECT_MAX_TTL_SECONDS,
         )
         self.assertEqual(
-            redirect_admission.ACCEPTANCE_WAIT_SECONDS,
+            redirect_admission_models.ACCEPTANCE_WAIT_SECONDS,
             cli_defaults._REDIRECT_ACCEPTANCE_WAIT_SECONDS,
         )
         self.assertEqual(
-            redirect_admission.MAX_ACCEPTANCE_WAIT_SECONDS,
+            redirect_admission_models.MAX_ACCEPTANCE_WAIT_SECONDS,
             cli_defaults._REDIRECT_MAX_ACCEPTANCE_WAIT_SECONDS,
         )
         self.assertEqual(

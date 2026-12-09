@@ -16,7 +16,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from agent_session_loop import harness_compatibility
+from agent_session_loop import harness_compatibility, harness_version_probe
 from tests import asl_live_redirect_reporting as entry
 from tests import asl_live_review as review
 from tests.asl_live_lifecycle_process import Commands
@@ -29,8 +29,8 @@ class ReviewAcceptanceTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
-        harness_compatibility.clear_probe_cache()
-        self.addCleanup(harness_compatibility.clear_probe_cache)
+        harness_version_probe.clear_probe_cache()
+        self.addCleanup(harness_version_probe.clear_probe_cache)
 
     def args(self, *extra: str) -> list[str]:
         return [

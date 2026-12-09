@@ -149,7 +149,7 @@ def live_redirect_target(
     """
     try:
         facts = redirect_admission.inspect_target(plan_dir, state_dir=state_dir)
-    except redirect_admission.RedirectAdmissionError, OSError:
+    except redirect_admission_models.RedirectAdmissionError, OSError:
         return None
     return facts.target
 
@@ -287,8 +287,8 @@ def wait_seconds(raw: Any, *, label: str = "wait_seconds") -> float:
     try:
         return portable_controls.bounded_wait_seconds(
             raw,
-            default=redirect_admission.ACCEPTANCE_WAIT_SECONDS,
-            maximum=redirect_admission.MAX_ACCEPTANCE_WAIT_SECONDS,
+            default=redirect_admission_models.ACCEPTANCE_WAIT_SECONDS,
+            maximum=redirect_admission_models.MAX_ACCEPTANCE_WAIT_SECONDS,
             label=label,
         )
     except portable_controls.ControlRequestError as error:

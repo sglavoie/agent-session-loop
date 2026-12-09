@@ -15,7 +15,7 @@ from pathlib import Path
 from unittest import mock
 
 from agent_session_loop import (
-    overseer_discovery,
+    overseer_discovery_inventory,
     process_sampling,
     state_locks,
     supervision_liveness,
@@ -263,7 +263,7 @@ class LockIdentityTests(unittest.TestCase):
             assert info is not None
             self.assertTrue(info.active)
             self.assertFalse(info.foreign_host)
-            ownership = overseer_discovery._read_ownership(
+            ownership = overseer_discovery_inventory._read_ownership(
                 self.lock_path.parent, warnings=[]
             )
             self.assertFalse(ownership.foreign_host)
@@ -283,7 +283,7 @@ class LockIdentityTests(unittest.TestCase):
                     info = state_locks.inspect_lock_info(self.plan_dir, self.state_dir)
                     assert info is not None
                     self.assertTrue(info.foreign_host)
-                    ownership = overseer_discovery._read_ownership(
+                    ownership = overseer_discovery_inventory._read_ownership(
                         self.lock_path.parent, warnings=[]
                     )
                     self.assertTrue(ownership.foreign_host)

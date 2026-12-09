@@ -26,8 +26,8 @@ from . import (
     preflight_footprint,
     ref_observations,
     repository_evidence,
-    run_inputs,
     run_persistence,
+    run_repository_intent,
     run_termination,
     turn_execution_commit,
     workspace_evidence,
@@ -82,7 +82,9 @@ def _enforce_legacy_implementation_write_guard(
         repository_roots={".": cwd},
     )
     artifact_paths = (
-        *run_inputs._task_packet_artifact_paths(before.plan_dir, session_id, None),
+        *run_repository_intent._task_packet_artifact_paths(
+            before.plan_dir, session_id, None
+        ),
         paths["last_message"],
     )
     evidence = workspace_evidence._legacy_implementation_write_guard_evidence(
@@ -93,7 +95,7 @@ def _enforce_legacy_implementation_write_guard(
         unobserved=handoff_guards._legacy_unobserved_repositories(
             cwd=cwd,
             artifact_paths=artifact_paths,
-            exempt_roots=run_inputs._runner_owned_roots(
+            exempt_roots=run_repository_intent._runner_owned_roots(
                 before.plan_dir, state_dir_arg, run_dir=run_dir
             ),
             provenance_roots=preflight_footprint.plan_provenance_exempt_roots(

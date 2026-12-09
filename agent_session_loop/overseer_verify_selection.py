@@ -31,7 +31,7 @@ def select(
     facts: intervention.RunFacts,
     repositories: Sequence[overseer_policy_client.Repository],
     state_dir: str | Path | None = None,
-    build_inventory: BuildInventory = overseer_discovery.build_inventory,
+    build_inventory: BuildInventory = overseer_discovery_inventory.build_inventory,
     read_contract: ReadContract = contracts.read_completion_contract,
 ) -> Selection:
     """Look one check name up in the contract of the session the run is on.

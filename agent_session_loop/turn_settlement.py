@@ -101,6 +101,7 @@ from . import (
     readiness_gate,
     review,
     review_cycle,
+    review_verdict_gate,
     run_control,
     run_coordination_control_drain,
     run_inputs,
@@ -243,7 +244,7 @@ def settle_turn(
         )
         with run_control_lock:
             stop_after_current_pending = run_controls.state.stop_after_current
-        verdict_action, verdict_snapshot = session_verification._enforce_review_verdict(
+        verdict_action, verdict_snapshot = review_verdict_gate._enforce_review_verdict(
             event_path=ctx.event_path,
             payload=ctx.payload,
             persistence=ctx.persistence,

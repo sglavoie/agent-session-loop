@@ -25,409 +25,44 @@ never silently overwrites the proposal a human is reading.
 from __future__ import annotations
 
 import hashlib
-import re
 import tempfile
-from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
 
 from . import assurance_ledger as ledger
-from . import assurance_models_artifacts, harnesses, state, state_plan_refs
+from . import assurance_models_artifacts, harnesses
 from . import assurance_projection as projection
+from .assurance_draft_evidence import (
+    _mutated_roots,
+    build_issue_brief,
+    draft_read_roots,
+    evidence_run_dirs,
+    fingerprint_roots,
+)
+from .assurance_draft_models import (
+    DEFAULT_DRAFT_TIMEOUT_SECONDS,
+    REASON_HARNESS_FAILED,
+    REASON_HARNESS_UNAVAILABLE,
+    REASON_INPUT_ERROR,
+    REASON_MUTATION_DETECTED,
+    REASON_OUTPUT_EXISTS,
+    REASON_OUTPUT_UNWRITABLE,
+    REASON_RECORD_FAILED,
+    REASON_TIMEOUT,
+    REASON_UNKNOWN_ISSUE,
+    DraftError,
+    DraftResult,
+)
+from .assurance_draft_prompt import build_draft_prompt, validate_draft_markdown
 from .assurance_models_inbox import ImprovementPlanDraft
 from .assurance_models_primitives import (
     AssuranceError,
-    canonical_json_bytes,
     parse_issue_id,
 )
 from .assurance_models_vocab import MAX_LOCATOR_CHARS
 from .cli_parser_support import POSITIVE_INTEGER, flag_refusal
-from .contract_models import fenced_line_flags
 from .harnesses import HARNESS_NAMES
-
-#: Seconds granted to the single drafting turn. Drafting gets no retry: a
-#: rejected reply is a refusal an operator sees, not a budget to spend twice.
-DEFAULT_DRAFT_TIMEOUT_SECONDS = 600
-
-#: The sections a proposal must carry, exactly once each. They are the shape a
-#: human needs in order to decide, which is the only reason drafting exists.
-REQUIRED_SECTIONS: tuple[str, ...] = (
-    "Summary",
-    "Problem and Evidence",
-    "Proposed Changes",
-    "Test Plan",
-    "Assumptions",
-)
-
-#: Largest reply parsed into a proposal. A drafter answering with more than this
-#: is not answering the contract, and parsing an unbounded reply is how
-#: untrusted output starts costing memory instead of being rejected.
-MAX_DRAFT_BYTES = 256 * 1024
-
-#: Files hashed per read root when fingerprinting for mutation.
-MAX_FINGERPRINT_FILES = 5000
-
-#: Directory names never hashed: they are build products of this very process,
-#: and a ``.pyc`` written while the drafter runs is not a mutation the drafter
-#: caused.
-_IGNORED_TREE_DIRS: frozenset[str] = frozenset({"__pycache__", ".git"})
-
-REASON_INPUT_ERROR = "input-error"
-REASON_UNKNOWN_ISSUE = projection.UNKNOWN_ISSUE
-#: The named output already exists. Drafting never overwrites a proposal.
-REASON_OUTPUT_EXISTS = "output-exists"
-#: The output path cannot be created at all — no parent directory, no
-#: permission, or a name the ledger record could not hold.
-REASON_OUTPUT_UNWRITABLE = "output-unwritable"
-#: The selected harness cannot run under the restricted read-only profile.
-REASON_HARNESS_UNAVAILABLE = "harness-unavailable"
-REASON_HARNESS_FAILED = "harness-failed"
-REASON_TIMEOUT = "timeout"
-#: The reply is not a non-empty Markdown proposal carrying the five sections.
-REASON_MALFORMED_OUTPUT = "malformed-output"
-#: Something under the read-only roots changed while the drafter ran.
-REASON_MUTATION_DETECTED = "mutation-detected"
-#: The proposal is on disk but the ledger would not accept the record of it.
-REASON_RECORD_FAILED = ledger.ERROR_LEDGER_WRITE
-
-_HEADING_RE = re.compile(r"^ {0,3}(#{1,6})[ \t]+(.+?)[ \t]*#*[ \t]*$")
-_FENCE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})[ \t]*(\S*)[ \t]*$")
-
-
-class DraftError(Exception):
-    """Raised when a drafting request is refused, carrying its reason token."""
-
-    def __init__(self, reason: str, message: str) -> None:
-        super().__init__(message)
-        self.reason = reason
-
-
-@dataclass(frozen=True)
-class DraftResult:
-    """One drafted proposal: where it landed and what the ledger recorded."""
-
-    requested_issue_id: str
-    issue_id: str
-    harness: str
-    output_path: Path
-    output_sha256: str
-    drafted_at: str
-    byte_count: int
-    seq: int
-    harness_model: str | None = None
-    read_roots: tuple[Path, ...] = ()
-    evidence_run_ids: tuple[str, ...] = ()
-
-    @property
-    def merged(self) -> bool:
-        return self.requested_issue_id != self.issue_id
-
-
-# ---------------------------------------------------------------------------
-# What the drafter is allowed to read
-# ---------------------------------------------------------------------------
-
-
-def package_root() -> Path:
-    return Path(__file__).resolve().parent
-
-
-def skills_root() -> Path:
-    return package_root().parent / "skills"
-
-
-def evidence_run_dirs(
-    run_ids: Iterable[str], *, state_dir: str | Path | None = None
-) -> tuple[Path, ...]:
-    """Return the run directories holding the evidence an issue references.
-
-    A run ID that names no directory contributes nothing rather than failing the
-    draft: run directories are pruned long before the ledger history that points
-    at them, and a proposal can still be written from the issue's own record.
-    """
-    found: list[Path] = []
-    for run_id in run_ids:
-        for location in state_plan_refs.find_run_locations(run_id, state_dir=state_dir):
-            run_dir = location.state_dir / state.RUNS_DIR_NAME / run_id
-            if run_dir.is_dir():
-                found.append(run_dir.resolve())
-    return tuple(dict.fromkeys(found))
-
-
-def draft_read_roots(run_dirs: Sequence[Path]) -> tuple[Path, ...]:
-    """The directories the drafter may read, evidence first.
-
-    Nothing writable is ever among them: the output path is written by ASL after
-    the turn is over, and the workspace the audited run touched is not here at
-    all.
-    """
-    roots = [Path(item).resolve() for item in run_dirs]
-    roots.append(package_root())
-    skills = skills_root()
-    if skills.is_dir():
-        roots.append(skills)
-    return tuple(dict.fromkeys(roots))
-
-
-def _tree_digest(root: Path) -> str | None:
-    """Hash a tree by relative path and content, never by mtime."""
-    if not root.is_dir():
-        return None
-    paths: list[Path] = []
-    for candidate in root.rglob("*"):
-        if _IGNORED_TREE_DIRS.intersection(candidate.parts):
-            continue
-        if candidate.is_file():
-            paths.append(candidate)
-    ordered = sorted(paths, key=lambda item: item.relative_to(root).as_posix())
-    digest = hashlib.sha256()
-    for path in ordered[:MAX_FINGERPRINT_FILES]:
-        digest.update(path.relative_to(root).as_posix().encode("utf-8"))
-        try:
-            digest.update(hashlib.sha256(path.read_bytes()).digest())
-        except OSError:
-            digest.update(b"\x00unreadable")
-    return digest.hexdigest()
-
-
-def fingerprint_roots(roots: Sequence[Path]) -> dict[str, str | None]:
-    """Fingerprint every read root so a mutation can be proven, not assumed."""
-    return {str(root): _tree_digest(root) for root in roots}
-
-
-def _mutated_roots(
-    before: Mapping[str, str | None], after: Mapping[str, str | None]
-) -> tuple[str, ...]:
-    return tuple(root for root, digest in before.items() if after.get(root) != digest)
-
-
-# ---------------------------------------------------------------------------
-# What the drafter is given to reason about
-# ---------------------------------------------------------------------------
-
-
-def build_issue_brief(
-    inbox: projection.AssuranceProjection,
-    issue: projection.Issue,
-    *,
-    requested_issue_id: str,
-    run_dirs: Sequence[Path],
-) -> dict[str, Any]:
-    """Describe one canonical issue, its whole history, and its evidence.
-
-    The brief is built from the ledger alone and names evidence by run directory
-    and locator, so every claim the proposal makes can be traced back to a file
-    a human can open.
-    """
-    finding = issue.finding
-    directories = {path.name: str(path) for path in run_dirs}
-    return {
-        "requested_issue_id": requested_issue_id,
-        "issue_id": issue.issue_id,
-        "merged_from": list(issue.merged_from),
-        "state": issue.state,
-        "reopened_count": issue.reopened_count,
-        "fingerprints": list(issue.fingerprints),
-        "finding": {
-            "schema_version": finding.schema_version,
-            "category": finding.category,
-            "component": finding.component,
-            "invariant_key": finding.invariant_key,
-            "lane": finding.lane,
-            "severity": finding.severity,
-            "summary": finding.summary,
-            "recommendation": finding.recommendation,
-            "evidence": list(finding.evidence),
-            "localization": list(finding.localization),
-        },
-        "occurrences": [
-            {
-                "seq": occurrence.seq,
-                "run_id": occurrence.run_id,
-                "observed_at": occurrence.observed_at,
-                "severity": occurrence.severity,
-                "fingerprint": occurrence.fingerprint,
-                "audit_artifact": occurrence.audit_artifact,
-            }
-            for occurrence in issue.occurrences
-        ],
-        "dispositions": [
-            {
-                "kind": item.kind,
-                "result_state": item.result_state,
-                "recorded_at": item.recorded_at,
-                "note": item.note,
-            }
-            for item in issue.dispositions
-        ],
-        "existing_plans": [item.to_dict() for item in issue.plans],
-        "runs": [_run_brief(inbox, run_id, directories) for run_id in issue.run_ids],
-    }
-
-
-def _run_brief(
-    inbox: projection.AssuranceProjection,
-    run_id: str,
-    directories: Mapping[str, str],
-) -> dict[str, Any]:
-    audit = inbox.run(run_id)
-    return {
-        "run_id": run_id,
-        "run_dir": directories.get(run_id),
-        "state": None if audit is None else audit.state,
-        "artifacts": (
-            []
-            if audit is None
-            else [artifact.to_dict() for artifact in audit.summary.artifacts]
-        ),
-    }
-
-
-DRAFT_PROMPT_TEMPLATE = """\
-You are drafting an improvement proposal for one issue in the agent-session-loop
-(ASL) assurance inbox. You are writing a document for a human to read and
-decide on. Nothing you write is executed, and you are not implementing anything.
-
-Order of work, which is not optional:
-
-1. Read the issue record below: its finding, its whole observation history, its
-   dispositions, and any proposal already drafted for it.
-2. Open the evidence it references. Each affected run names its run directory
-   and the artifacts inside it, such as `supervisor-audit.md` and
-   `supervisor-audit-input.json`.
-3. Only then read ASL source to work out what would have to change.
-
-You have read access to exactly these directories and nothing else:
-
-{read_roots}
-
-Prohibited, without exception:
-
-- Editing, creating, moving, or deleting any file, anywhere. You have read
-  access only, and the directories above are fingerprinted before and after this
-  turn; any change refuses the draft outright.
-- Running any command: no `asl split`, `asl prepare`, `asl preflight`,
-  `asl expand-ingest`, `asl run`, no git commit, no tests, no implementation.
-- Applying the change you are proposing. A proposal is the deliverable.
-
-Answer with the Markdown document itself and nothing else — no preamble, no
-closing remarks, and do not wrap the document in a code fence. It must contain
-these five ATX headings, once each, spelled exactly like this:
-
-{section_list}
-
-What each section is for:
-
-- Summary: what you propose, in a few sentences a maintainer can act on.
-- Problem and Evidence: what is actually wrong, with every claim tied to a
-  specific artifact, locator, or source location you read.
-- Proposed Changes: the concrete change, by file and by behavior. Say what the
-  new invariant is, not merely that something should be improved.
-- Test Plan: how a maintainer would prove the change works and that the
-  original defect can no longer happen.
-- Assumptions: what you could not verify, and what would invalidate the
-  proposal if it turned out to be false.
-
-Issue record:
-
-```json
-{brief}
-```
-"""
-
-
-def build_draft_prompt(brief: Mapping[str, Any], *, read_roots: Sequence[Path]) -> str:
-    """Render the prompt for the single drafting turn."""
-    return DRAFT_PROMPT_TEMPLATE.format(
-        read_roots="\n".join(f"- {root}" for root in read_roots),
-        section_list="\n".join(f"- ## {name}" for name in REQUIRED_SECTIONS),
-        brief=canonical_json_bytes(dict(brief)).decode("utf-8").strip(),
-    )
-
-
-# ---------------------------------------------------------------------------
-# What comes back
-# ---------------------------------------------------------------------------
-
-
-def _unwrap_single_fence(lines: list[str]) -> list[str]:
-    """Unwrap a reply that is one fenced block holding the whole document.
-
-    A harness that fences its answer is answering the contract in a wrapper, not
-    failing it. Unwrapping exactly one outer fence is the whole tolerance:
-    anything else is judged as written.
-    """
-    if len(lines) < 2:
-        return lines
-    opening = _FENCE_RE.match(lines[0])
-    closing = _FENCE_RE.match(lines[-1])
-    if opening is None or closing is None:
-        return lines
-    if opening.group(1)[0] != closing.group(1)[0] or closing.group(2):
-        return lines
-    if opening.group(2).lower() not in {"", "markdown", "md"}:
-        return lines
-    return lines[1:-1]
-
-
-def _normalize_heading(text: str) -> str:
-    return " ".join(text.split()).rstrip(":").casefold()
-
-
-def _headings(lines: Sequence[str]) -> list[str]:
-    """Return the document's headings, ignoring anything inside a code fence."""
-    found: list[str] = []
-    for line, fenced in zip(lines, fenced_line_flags(lines), strict=True):
-        if fenced:
-            continue
-        heading = _HEADING_RE.match(line)
-        if heading is not None:
-            found.append(_normalize_heading(heading.group(2)))
-    return found
-
-
-def validate_draft_markdown(text: str) -> str:
-    """Return the proposal, or refuse the reply that was supposed to be one."""
-    if not isinstance(text, str) or not text.strip():
-        raise DraftError(REASON_MALFORMED_OUTPUT, "the drafter returned no output")
-    if len(text.encode("utf-8")) > MAX_DRAFT_BYTES:
-        raise DraftError(
-            REASON_MALFORMED_OUTPUT,
-            f"the drafter answered with more than the {MAX_DRAFT_BYTES}-byte cap "
-            "on a proposal",
-        )
-    document = "\n".join(_unwrap_single_fence(text.strip().splitlines())).strip()
-    if not document:
-        raise DraftError(REASON_MALFORMED_OUTPUT, "the drafter returned no output")
-    headings = _headings(document.splitlines())
-    missing = [
-        name
-        for name in REQUIRED_SECTIONS
-        if headings.count(_normalize_heading(name)) == 0
-    ]
-    if missing:
-        raise DraftError(
-            REASON_MALFORMED_OUTPUT,
-            f"the proposal is missing the section(s) {', '.join(missing)}",
-        )
-    duplicated = [
-        name
-        for name in REQUIRED_SECTIONS
-        if headings.count(_normalize_heading(name)) > 1
-    ]
-    if duplicated:
-        raise DraftError(
-            REASON_MALFORMED_OUTPUT,
-            f"the proposal repeats the section(s) {', '.join(duplicated)}",
-        )
-    return f"{document}\n"
-
-
-# ---------------------------------------------------------------------------
-# Drafting
-# ---------------------------------------------------------------------------
 
 
 def _resolve_output(output_path: str | Path) -> Path:

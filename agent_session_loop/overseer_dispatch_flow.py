@@ -7,7 +7,7 @@ from pathlib import Path
 
 from . import (
     intervention,
-    overseer_discovery,
+    overseer_discovery_inventory,
     overseer_policy_client,
     overseer_store_ledger,
 )
@@ -36,7 +36,7 @@ def dispatch(
     ledger: overseer_store_ledger.Ledger,
     adapters: Registry,
     authorize: Authorize = overseer_policy_client.authorize,
-    build_inventory: BuildInventory = overseer_discovery.build_inventory,
+    build_inventory: BuildInventory = overseer_discovery_inventory.build_inventory,
     inspect_run: InspectRun = intervention.inspect_run,
     state_dir: str | Path | None = None,
     timeout: float = overseer_policy_client.DEFAULT_TIMEOUT_SECONDS,

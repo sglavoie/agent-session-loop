@@ -17,7 +17,11 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from agent_session_loop import harness_compatibility, process_tree
+from agent_session_loop import (
+    harness_compatibility,
+    harness_version_probe,
+    process_tree,
+)
 from tests import asl_live_recovery as recovery
 from tests import asl_live_redirect_reporting as entry
 from tests.asl_live_lifecycle_process import Commands
@@ -31,8 +35,8 @@ class RecoveryAcceptanceTests(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
-        harness_compatibility.clear_probe_cache()
-        self.addCleanup(harness_compatibility.clear_probe_cache)
+        harness_version_probe.clear_probe_cache()
+        self.addCleanup(harness_version_probe.clear_probe_cache)
 
     def args(self, *extra: str) -> list[str]:
         return ["--suite", "recovery", "--harness", "codex", "--json", *extra]
@@ -137,6 +141,7 @@ class RecoveryAcceptanceTests(unittest.TestCase):
                 self.subTest(after=after),
                 mock.patch.object(
                     harness_compatibility,
+                    harness_version_probe,
                     "check_harness",
                     side_effect=[probe("initial"), probe(after)],
                 ),

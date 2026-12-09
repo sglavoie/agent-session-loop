@@ -86,7 +86,7 @@ def operation_payload(
 
 
 def _stage_for_submission(
-    outcome: redirect_admission.SubmissionOutcome,
+    outcome: redirect_admission_models.SubmissionOutcome,
 ) -> str:
     """Name the stage a fresh submission reached.
 
@@ -96,11 +96,11 @@ def _stage_for_submission(
     through :func:`stage_for_operation`, which re-derives the split from the run
     as it then stands.
     """
-    if outcome.outcome == redirect_admission.OUTCOME_ACCEPTED:
+    if outcome.outcome == redirect_admission_models.OUTCOME_ACCEPTED:
         return STAGE_INTERRUPTING
-    if outcome.outcome == redirect_admission.OUTCOME_UNAVAILABLE:
+    if outcome.outcome == redirect_admission_models.OUTCOME_UNAVAILABLE:
         return STAGE_BLOCKED
-    if outcome.outcome == redirect_admission.OUTCOME_UNCERTAIN:
+    if outcome.outcome == redirect_admission_models.OUTCOME_UNCERTAIN:
         # Persisted, inside its TTL, and not settled by anyone. The id is the
         # answer, not the outcome.
         return STAGE_SUBMITTED
@@ -108,10 +108,10 @@ def _stage_for_submission(
 
 
 _SUBMISSION_EXIT_CODES: dict[str, int] = {
-    redirect_admission.OUTCOME_ACCEPTED: EXIT_OK,
-    redirect_admission.OUTCOME_REJECTED: EXIT_REFUSED,
-    redirect_admission.OUTCOME_UNAVAILABLE: EXIT_UNAVAILABLE,
-    redirect_admission.OUTCOME_UNCERTAIN: EXIT_UNRESOLVED,
+    redirect_admission_models.OUTCOME_ACCEPTED: EXIT_OK,
+    redirect_admission_models.OUTCOME_REJECTED: EXIT_REFUSED,
+    redirect_admission_models.OUTCOME_UNAVAILABLE: EXIT_UNAVAILABLE,
+    redirect_admission_models.OUTCOME_UNCERTAIN: EXIT_UNRESOLVED,
 }
 
 
@@ -137,7 +137,7 @@ def _live_target(
     """
     try:
         facts = redirect_admission.inspect_target(plan_dir, state_dir=state_dir)
-    except redirect_admission.RedirectAdmissionError, OSError:
+    except redirect_admission_models.RedirectAdmissionError, OSError:
         return None
     return facts.target
 

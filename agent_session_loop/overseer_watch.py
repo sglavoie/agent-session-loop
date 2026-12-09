@@ -92,6 +92,7 @@ from pathlib import Path
 from . import (
     clock,
     overseer_discovery,
+    overseer_discovery_inventory,
     overseer_policy_client,
     overseer_store_ledger,
 )
@@ -152,7 +153,7 @@ def sweep(
     lease_seconds: float = DEFAULT_LEASE_SECONDS,
     authorize: Authorize = overseer_policy_client.authorize,
     authorize_timeout: float = overseer_policy_client.DEFAULT_TIMEOUT_SECONDS,
-    build_inventory: BuildInventory = overseer_discovery.build_inventory,
+    build_inventory: BuildInventory = overseer_discovery_inventory.build_inventory,
 ) -> Sweep:
     """Walk the corpus once and enroll everything in scope that is permitted.
 
@@ -260,7 +261,7 @@ def watch(
     lease_seconds: float = DEFAULT_LEASE_SECONDS,
     authorize: Authorize = overseer_policy_client.authorize,
     authorize_timeout: float = overseer_policy_client.DEFAULT_TIMEOUT_SECONDS,
-    build_inventory: BuildInventory = overseer_discovery.build_inventory,
+    build_inventory: BuildInventory = overseer_discovery_inventory.build_inventory,
     release_on_return: bool = True,
 ) -> Invocation:
     """Sweep repeatedly until ``until``, then give up what is held.

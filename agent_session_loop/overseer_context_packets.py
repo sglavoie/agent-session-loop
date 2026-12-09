@@ -10,6 +10,7 @@ from . import (
     events,
     mailbox,
     overseer_discovery,
+    overseer_discovery_inventory,
     overseer_policy_client,
     overseer_store_ledger,
     overseer_store_models,
@@ -235,7 +236,9 @@ def load_packet(
     state_dir: str | Path | None = None,
     now: Callable[[], str] = clock.utc_iso_now,
     read_mailbox: models.ReadMailbox = mailbox.read_mailbox,
-    build_inventory: models.BuildInventory = overseer_discovery.build_inventory,
+    build_inventory: models.BuildInventory = (
+        overseer_discovery_inventory.build_inventory
+    ),
     max_records: int = models.MAX_RECORDS,
     max_summary_chars: int = models.MAX_SUMMARY_CHARS,
 ) -> models.Packet:

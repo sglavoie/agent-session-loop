@@ -47,7 +47,7 @@ from . import (
     control_rules,
     intervention,
     plan_summary_model,
-    redirect_admission,
+    redirect_admission_models,
     redirect_cli,
     redirect_recovery,
     redirect_store_vocab,
@@ -314,7 +314,7 @@ REDIRECT_STATUSES: tuple[str, ...] = redirect_recovery.OPERATION_STATUSES
 REDIRECT_STAGES: tuple[str, ...] = redirect_cli.STAGES
 
 
-REDIRECT_OUTCOMES: tuple[str, ...] = redirect_admission.OUTCOMES
+REDIRECT_OUTCOMES: tuple[str, ...] = redirect_admission_models.OUTCOMES
 
 
 OWNER_LIVENESS_VALUES: tuple[str, ...] = (
@@ -332,7 +332,7 @@ OWNER_LIVENESS_VALUES: tuple[str, ...] = (
 REDIRECT_REASONS: tuple[str, ...] = tuple(
     dict.fromkeys(
         (
-            *redirect_admission.REFUSAL_REASONS,
+            *redirect_admission_models.REFUSAL_REASONS,
             *redirect_store_vocab.SETTLEMENT_REASONS,
             redirect_store_vocab.STATE_SUBMITTED,
         )

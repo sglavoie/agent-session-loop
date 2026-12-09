@@ -27,13 +27,15 @@ from . import (
     state_locks,
 )
 from .cli_defaults import program_name
-from .contract_teeth import (
+from .contract_teeth import check_teeth
+from .contract_teeth_models import (
     VERDICT_BITES,
     VERDICT_INCONCLUSIVE,
     VERDICT_TOOTHLESS,
     TeethError,
     TeethResult,
-    check_teeth,
+)
+from .contract_teeth_ranges import (
     parse_revision_overrides,
     plan_event_records,
     resolve_ranges,

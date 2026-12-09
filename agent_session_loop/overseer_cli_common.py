@@ -22,6 +22,7 @@ from . import (
     overseer_context,
     overseer_decisions,
     overseer_discovery,
+    overseer_discovery_inventory,
     overseer_history,
     overseer_policy_client,
     overseer_store_ledger,
@@ -97,7 +98,7 @@ class Seams:
     """
 
     open_ledger: OpenLedger = overseer_store_ledger.open_ledger
-    build_inventory: BuildInventory = overseer_discovery.build_inventory
+    build_inventory: BuildInventory = overseer_discovery_inventory.build_inventory
     authorize: Authorize = overseer_policy_client.authorize
     inspect_run: InspectRun = intervention.inspect_run
     read_mailbox: ReadMailbox = mailbox.read_mailbox

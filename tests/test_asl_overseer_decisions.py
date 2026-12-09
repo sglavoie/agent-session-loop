@@ -46,7 +46,7 @@ import unittest
 from typing import get_args
 
 from agent_session_loop import (
-    assurance_draft,
+    assurance_draft_prompt,
     overseer_context,
     overseer_decisions,
     run_prompts,
@@ -449,7 +449,7 @@ class PublishedMarkerTests(unittest.TestCase):
             ),
             (
                 overseer_decisions.DRAFT_PROMPT_MARKER,
-                assurance_draft.DRAFT_PROMPT_TEMPLATE.splitlines()[0],
+                assurance_draft_prompt.DRAFT_PROMPT_TEMPLATE.splitlines()[0],
             ),
         ):
             with self.subTest(marker=name):

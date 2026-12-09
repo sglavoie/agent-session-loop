@@ -13,7 +13,7 @@ name: Harness compatibility
 # Two questions are asked, and they are deliberately gated differently:
 #
 #   `pinned` is the gate. Every version named by
-#   `agent_session_loop.harness_compatibility.POLICY` -- the latest and the
+#   `agent_session_loop.harness_compatibility_models.POLICY` -- the latest and the
 #   previous supported line of each harness -- must still install and must still
 #   classify as `supported`. A pinned release that vanished from the registry,
 #   changed its `--version` sentence, or slipped outside the window is a real
@@ -39,6 +39,8 @@ on:
     branches: [main]
     paths:
       - "agent_session_loop/harness_compatibility.py"
+      - "agent_session_loop/harness_compatibility_models.py"
+      - "agent_session_loop/harness_version_probe.py"
       - "agent_session_loop/harnesses.py"
       - "agent_session_loop/cli_parser_run.py"
       - ".github/workflows/harness-compatibility.yml"
@@ -46,6 +48,8 @@ on:
     branches: [main]
     paths:
       - "agent_session_loop/harness_compatibility.py"
+      - "agent_session_loop/harness_compatibility_models.py"
+      - "agent_session_loop/harness_version_probe.py"
       - "agent_session_loop/harnesses.py"
       - "agent_session_loop/cli_parser_run.py"
       - ".github/workflows/harness-compatibility.yml"
@@ -104,7 +108,7 @@ jobs:
       - name: Resolve pinned version
         id: pin
         run: |
-          version=$(python3 -c 'import sys; from agent_session_loop.harness_compatibility import POLICY; print(getattr(POLICY[sys.argv[1]], sys.argv[2]))' "${{ matrix.harness }}" "${{ matrix.line }}")
+          version=$(python3 -c 'import sys; from agent_session_loop.harness_compatibility_models import POLICY; print(getattr(POLICY[sys.argv[1]], sys.argv[2]))' "${{ matrix.harness }}" "${{ matrix.line }}")
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "${{ matrix.harness }} ${{ matrix.line }} is $version"
 

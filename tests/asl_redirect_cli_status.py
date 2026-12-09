@@ -12,7 +12,9 @@ class StaleTargetTests(RedirectCliTestCase):
         code, payload = self.redirect("--text", FEEDBACK, "--turn", "3")
 
         self.assertEqual(redirect_cli.EXIT_REFUSED, code)
-        self.assertEqual(redirect_admission.REFUSE_STALE_TARGET, payload["reason"])
+        self.assertEqual(
+            redirect_admission_models.REFUSE_STALE_TARGET, payload["reason"]
+        )
         self.assertEqual((), self.journal().requests)
 
     def test_a_stale_session_is_refused_even_when_the_turn_index_matches(self) -> None:
@@ -21,7 +23,9 @@ class StaleTargetTests(RedirectCliTestCase):
         code, payload = self.redirect("--text", FEEDBACK, "--session", "session-8")
 
         self.assertEqual(redirect_cli.EXIT_REFUSED, code)
-        self.assertEqual(redirect_admission.REFUSE_STALE_TARGET, payload["reason"])
+        self.assertEqual(
+            redirect_admission_models.REFUSE_STALE_TARGET, payload["reason"]
+        )
         self.assertEqual((), self.journal().requests)
 
     def test_naming_the_live_turn_is_accepted(self) -> None:
@@ -336,4 +340,4 @@ class RedirectStatusTests(RedirectCliTestCase):
         )
 
 
-__all__ = ["io", "json", "os", "socket", "tempfile", "threading", "time", "unittest", "redirect_stderr", "redirect_stdout", "Path", "mock", "asl_cli", "clock", "events", "redirect_ack", "redirect_ack_attempt", "redirect_admission", "redirect_cli", "redirect_recovery", "redirect_store_carry", "redirect_store_delivery", "redirect_store_journal", "redirect_store_models", "redirect_store_requests", "redirect_store_validation", "redirect_store_vocab", "_write_lock_file", "_write_state_payload", "live_redirect_endpoint", "write_plan", "RUN_ID", "SESSION_ID", "FEEDBACK", "RedirectCliTestCase", "WiringTests", "SuccessfulRedirectTests", "UnavailableControlTests", "StaleTargetTests", "RedirectStatusTests"]  # fmt: skip
+__all__ = ["io", "json", "os", "socket", "tempfile", "threading", "time", "unittest", "redirect_stderr", "redirect_stdout", "Path", "mock", "asl_cli", "clock", "events", "redirect_ack", "redirect_ack_attempt", "redirect_admission", "redirect_admission_models", "redirect_cli", "redirect_recovery", "redirect_store_carry", "redirect_store_delivery", "redirect_store_journal", "redirect_store_models", "redirect_store_requests", "redirect_store_validation", "redirect_store_vocab", "_write_lock_file", "_write_state_payload", "live_redirect_endpoint", "write_plan", "RUN_ID", "SESSION_ID", "FEEDBACK", "RedirectCliTestCase", "WiringTests", "SuccessfulRedirectTests", "UnavailableControlTests", "StaleTargetTests", "RedirectStatusTests"]  # fmt: skip

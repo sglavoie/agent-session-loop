@@ -14,6 +14,7 @@ from agent_session_loop import (
     plans_snapshot,
     repository_registration,
     run_inputs,
+    run_repository_intent,
     run_selection,
     state,
     verification_models,

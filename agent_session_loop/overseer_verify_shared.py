@@ -135,6 +135,7 @@ from . import (
     overseer_checkpoint,
     overseer_decisions,
     overseer_discovery,
+    overseer_discovery_inventory,
     overseer_dispatch,
     overseer_policy_client,
     overseer_store_models,

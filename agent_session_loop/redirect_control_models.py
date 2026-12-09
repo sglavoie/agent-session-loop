@@ -6,7 +6,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any, Literal, Protocol
 
-from . import process_tree, redirect_admission
+from . import process_tree, redirect_admission_models
 
 #: The escalation deadline, measured from arming. Derived from the one number
 #: the producer's own bounded wait is derived from, rather than set beside it:
@@ -14,7 +14,7 @@ from . import process_tree, redirect_admission
 #: stopped worker within two seconds, or you are told it did not" — and two
 #: independently maintained constants could drift into a window where the
 #: producer gives up before the runner escalates.
-ESCALATION_WINDOW_SECONDS = redirect_admission.URGENT_WINDOW_SECONDS
+ESCALATION_WINDOW_SECONDS = redirect_admission_models.URGENT_WINDOW_SECONDS
 
 
 #: How often the watchdog re-reads the clock while waiting out the window. The

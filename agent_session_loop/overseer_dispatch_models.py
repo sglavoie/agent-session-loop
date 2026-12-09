@@ -413,7 +413,8 @@ class Reconciliation:
 
 
 #: ``overseer_policy_client.authorize``,
-#: ``overseer_discovery.build_inventory``, ``intervention.inspect_run`` and the
+#: ``overseer_discovery_inventory.build_inventory``, ``intervention.inspect_run``
+#: and the
 #: clock, as parameters. Injected so the guards are provable without an ``amx``
 #: on PATH and without waiting real seconds for a lease to expire.
 Authorize = Callable[..., overseer_policy_client.Decision]

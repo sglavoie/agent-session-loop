@@ -73,7 +73,7 @@ import unittest
 from agent_session_loop import (
     overseer_cli,
     overseer_decisions,
-    overseer_discovery,
+    overseer_discovery_inventory,
     overseer_policy_client,
 )
 from tests import support_asl_overseer_assertions as assertions
@@ -147,7 +147,9 @@ class PairedBoundaryTests(assertions._WorldCase):
             timeout=30.0,
         )
         statement = overseer_decisions.statements_from_history(history)[0]
-        inventory = overseer_discovery.build_inventory(state_dir=self.world.state_root)
+        inventory = overseer_discovery_inventory.build_inventory(
+            state_dir=self.world.state_root
+        )
         candidate = next(
             item for item in inventory.candidates if item.plan_dir == str(self.plan)
         )

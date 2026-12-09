@@ -18,6 +18,7 @@ from .support_asl_redirect_adversarial_base import (
     plans_session_ids,
     process_tree,
     redirect_admission,
+    redirect_admission_models,
     redirect_continuation_models,
     redirect_recovery,
     redirect_store_requests,
@@ -266,7 +267,7 @@ class ReviewRepairTests(JournalTestCase):
         )
 
         self.assertFalse(facts.admissible)
-        self.assertEqual(redirect_admission.REFUSE_TERMINAL_AUDIT, facts.refusal)
+        self.assertEqual(redirect_admission_models.REFUSE_TERMINAL_AUDIT, facts.refusal)
         self.assertEqual((), self.journal().requests, "a refusal persisted a record")
 
     def test_a_correction_does_not_follow_selection_into_a_repair_child(self) -> None:

@@ -180,7 +180,7 @@ class _Fleet:
             "state_dir": self.state_root,
             "now": self.clock.utc_now,
             "authorize": self.policy,
-            "build_inventory": overseer_discovery.build_inventory,
+            "build_inventory": overseer_discovery_inventory.build_inventory,
         }
         kwargs.update(overrides)
         return overseer_watch.sweep(**kwargs)

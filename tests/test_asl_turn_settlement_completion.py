@@ -7,8 +7,8 @@ import unittest
 from agent_session_loop import (
     commit_settlement,
     review_cycle,
+    review_verdict_gate,
     run_selection,
-    session_verification,
     turn_settlement,
 )
 from agent_session_loop.run_errors import RunError
@@ -31,7 +31,7 @@ class ReviewVerdictTests(SettlementTestCase):
 
     def test_a_retry_verdict_hands_back_the_verdict_s_own_snapshot(self) -> None:
         self.patch(
-            session_verification,
+            review_verdict_gate,
             "_enforce_review_verdict",
             self.recorder("verdict", ("retry", self.before)),
         )
@@ -43,7 +43,7 @@ class ReviewVerdictTests(SettlementTestCase):
 
     def test_a_pausing_verdict_stops_the_pass(self) -> None:
         self.patch(
-            session_verification,
+            review_verdict_gate,
             "_enforce_review_verdict",
             self.recorder("verdict", ("pause", self.after)),
         )

@@ -15,7 +15,7 @@ class SubmissionOutcomeTests(AdmissionTestCase):
 
         outcome = self.submit()
 
-        self.assertEqual(redirect_admission.OUTCOME_UNCERTAIN, outcome.outcome)
+        self.assertEqual(redirect_admission_models.OUTCOME_UNCERTAIN, outcome.outcome)
         self.assertTrue(outcome.persisted)
         self.assertEqual(
             redirect_store_vocab.STATE_SUBMITTED,
@@ -30,7 +30,8 @@ class SubmissionOutcomeTests(AdmissionTestCase):
         self.assertGreaterEqual(outcome.waited_seconds, 2.0)
         self.assertLess(outcome.waited_seconds, 2.5)
         self.assertEqual(
-            redirect_admission.ACCEPTANCE_POLL_INTERVAL_SECONDS, max(self.clock.slept)
+            redirect_admission_models.ACCEPTANCE_POLL_INTERVAL_SECONDS,
+            max(self.clock.slept),
         )
 
     def test_a_zero_wait_reports_uncertain_immediately(self) -> None:
@@ -38,7 +39,7 @@ class SubmissionOutcomeTests(AdmissionTestCase):
 
         outcome = self.submit(wait_seconds=0.0)
 
-        self.assertEqual(redirect_admission.OUTCOME_UNCERTAIN, outcome.outcome)
+        self.assertEqual(redirect_admission_models.OUTCOME_UNCERTAIN, outcome.outcome)
         self.assertEqual([], self.clock.slept)
 
     def test_a_runner_that_accepts_during_the_wait_is_reported_as_accepted(
@@ -67,7 +68,7 @@ class SubmissionOutcomeTests(AdmissionTestCase):
 
         outcome = self.submit(sleep=accept_on_second_poll)
 
-        self.assertEqual(redirect_admission.OUTCOME_ACCEPTED, outcome.outcome)
+        self.assertEqual(redirect_admission_models.OUTCOME_ACCEPTED, outcome.outcome)
         self.assertTrue(outcome.accepted)
         self.assertEqual(accepted[0], outcome.operation_id)
         self.assertLess(outcome.waited_seconds, 2.0)
@@ -90,7 +91,7 @@ class SubmissionOutcomeTests(AdmissionTestCase):
 
         outcome = self.submit(sleep=settle)
 
-        self.assertEqual(redirect_admission.OUTCOME_REJECTED, outcome.outcome)
+        self.assertEqual(redirect_admission_models.OUTCOME_REJECTED, outcome.outcome)
         self.assertEqual(redirect_store_vocab.REASON_RUN_ENDED, outcome.reason)
 
     def test_the_urgent_channel_receives_the_wakeup(self) -> None:
@@ -109,7 +110,7 @@ class SubmissionOutcomeTests(AdmissionTestCase):
         outcome = self.submit()
 
         self.assertTrue(outcome.delivery.delivered)
-        self.assertEqual(redirect_admission.OUTCOME_UNCERTAIN, outcome.outcome)
+        self.assertEqual(redirect_admission_models.OUTCOME_UNCERTAIN, outcome.outcome)
 
     def test_an_uncertain_outcome_still_names_the_operation(self) -> None:
         """Without an id the operator has no way to find out what happened."""
@@ -154,7 +155,7 @@ class UndeliverableChannelTests(AdmissionTestCase):
     def test_a_dead_endpoint_yields_unavailable_rather_than_accepted(self) -> None:
         outcome = self.submit()
 
-        self.assertEqual(redirect_admission.OUTCOME_UNAVAILABLE, outcome.outcome)
+        self.assertEqual(redirect_admission_models.OUTCOME_UNAVAILABLE, outcome.outcome)
         self.assertFalse(outcome.delivery.delivered)
         self.assertEqual(control_signal.REASON_ENDPOINT_CLOSED, outcome.delivery.reason)
 
@@ -210,7 +211,7 @@ class UndeliverableChannelTests(AdmissionTestCase):
         outcome = self.submit(feedback=feedback, operation_id=earlier.operation_id)
 
         self.assertFalse(outcome.delivery.delivered)
-        self.assertEqual(redirect_admission.OUTCOME_ACCEPTED, outcome.outcome)
+        self.assertEqual(redirect_admission_models.OUTCOME_ACCEPTED, outcome.outcome)
         self.assertTrue(outcome.request.accepted)
         self.assertTrue(self.journal().request(earlier.operation_id).accepted)
 
@@ -230,7 +231,7 @@ class UndeliverableChannelTests(AdmissionTestCase):
         outcome = self.submit()
 
         redirect_store_requests.reject_request = original
-        self.assertEqual(redirect_admission.OUTCOME_UNAVAILABLE, outcome.outcome)
+        self.assertEqual(redirect_admission_models.OUTCOME_UNAVAILABLE, outcome.outcome)
         self.assertEqual(
             redirect_store_vocab.STATE_SUBMITTED,
             self.journal().request(outcome.operation_id).state,

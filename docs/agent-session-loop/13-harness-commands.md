@@ -288,7 +288,7 @@ already observed. The supervisor audit reads it in the `state` section beside
 
 `asl harness-compat [--harness NAME ...] [--strict] [--json]` reports which
 installed harness CLIs fall inside the supported version window. The window is
-pinned per harness in `agent_session_loop/harness_compatibility.py` as a
+pinned per harness in `agent_session_loop/harness_compatibility_models.py` as a
 `latest`, a `previous`, a `minimum`, and an explicit `blocked` tuple, and a
 resolved executable is classified `supported`, `unknown`, or `incompatible`.
 
@@ -375,7 +375,7 @@ sequence, against synthetic prompts, and each of the seven rows names one claim:
 The report records the exact versions it exercised under `verified_versions`, and
 a version only appears there when a scenario actually passed against it —
 installed-and-probed is inventory, not evidence. The document carries its own
-disclaimer saying so, because the pinned window in `harness_compatibility.py` is
+disclaimer saying so, because the pinned window in `harness_compatibility_models.py` is
 a support *policy* and this report is the *evidence*, and conflating them would
 let a release claim verification it never earned.
 

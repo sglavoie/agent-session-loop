@@ -4,24 +4,29 @@ from .support_base import isolated_home
 
 
 class RunInputsBoundaryTests(unittest.TestCase):
-    """``run_inputs`` is runner-free, and owns no write of its own."""
+    """The run-input modules are runner-free, and own no write of their own."""
 
     def test_run_inputs_does_not_import_the_runner(self) -> None:
         assert_no_runner_import(self, run_inputs)
+        assert_no_runner_import(self, run_repository_intent)
 
     def test_the_module_creates_no_path_of_its_own(self) -> None:
         source = Path(run_inputs.__file__ or "").read_text(encoding="utf-8")
+        intent_source = Path(run_repository_intent.__file__ or "").read_text(
+            encoding="utf-8"
+        )
 
         # The one durable write this gate causes is the registry, and it is
         # `repository_registration`'s write, guarded by that migration's own
         # refusal. A path created here would be a surface with no owner.
         for writer in ("write_text(", "open(", "mkdir(", "unlink("):
             self.assertNotIn(writer, source, msg=writer)
-        self.assertEqual(1, source.count("register_repositories("))
+            self.assertNotIn(writer, intent_source, msg=writer)
+        self.assertEqual(1, intent_source.count("register_repositories("))
         self.assertEqual(1, source.count("save_plan_metadata("))
 
     def test_the_only_read_is_the_task_packet_artifact_scan(self) -> None:
-        source = Path(run_inputs.__file__ or "").read_text(encoding="utf-8")
+        source = Path(run_repository_intent.__file__ or "").read_text(encoding="utf-8")
 
         # Every other read goes through the `plans_*` modules, `preflight`, or
         # `state`. This one is direct because the point of the check is to see what the

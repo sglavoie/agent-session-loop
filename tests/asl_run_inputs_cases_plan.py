@@ -73,7 +73,7 @@ class RunnerOwnedRootsTests(unittest.TestCase):
             plan_dir = Path(tmp) / "plan"
             state_dir = Path(tmp) / "state"
 
-            roots = run_inputs._runner_owned_roots(plan_dir, str(state_dir))
+            roots = run_repository_intent._runner_owned_roots(plan_dir, str(state_dir))
 
             self.assertEqual(
                 (plan_dir, plans_files.canonicalize_path(state_dir)),
@@ -86,7 +86,7 @@ class RunnerOwnedRootsTests(unittest.TestCase):
             state_dir = Path(tmp) / "state"
             run_dir = Path(tmp) / "state" / "runs" / "run-1"
 
-            roots = run_inputs._runner_owned_roots(
+            roots = run_repository_intent._runner_owned_roots(
                 plan_dir, str(state_dir), run_dir=run_dir
             )
 

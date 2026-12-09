@@ -13,8 +13,8 @@ from typing import Any
 
 from agent_session_loop import (
     cli,
-    contract_teeth,
     contract_teeth_cli,
+    contract_teeth_ranges,
     state,
     state_locks,
 )
@@ -333,7 +333,7 @@ class ContractTeethRecordedRangeTests(_TeethCase):
 
         self.assertEqual(
             ("r", {None: ("w0", "c1")}),
-            contract_teeth.recorded_session_ranges(records, "1"),
+            contract_teeth_ranges.recorded_session_ranges(records, "1"),
         )
 
     def test_the_latest_run_wins_and_spans_all_its_commits(self) -> None:
@@ -348,7 +348,7 @@ class ContractTeethRecordedRangeTests(_TeethCase):
             },
         ]
 
-        run_id, ranges = contract_teeth.recorded_session_ranges(records, "1")
+        run_id, ranges = contract_teeth_ranges.recorded_session_ranges(records, "1")
 
         self.assertEqual("new", run_id)
         self.assertEqual({None: ("b0", "b2")}, ranges)
@@ -368,7 +368,7 @@ class ContractTeethRecordedRangeTests(_TeethCase):
         ]
 
         self.assertEqual(
-            (None, {}), contract_teeth.recorded_session_ranges(records, "1")
+            (None, {}), contract_teeth_ranges.recorded_session_ranges(records, "1")
         )
 
 

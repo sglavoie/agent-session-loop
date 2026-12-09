@@ -33,8 +33,8 @@ def control_redirect_from_args(args: argparse.Namespace) -> int:
         args,
         command_name=COMMAND_REDIRECT,
         text_label=TEXT_LABEL_REDIRECT,
-        default_seconds=redirect_admission.ACCEPTANCE_WAIT_SECONDS,
-        maximum_seconds=redirect_admission.MAX_ACCEPTANCE_WAIT_SECONDS,
+        default_seconds=redirect_admission_models.ACCEPTANCE_WAIT_SECONDS,
+        maximum_seconds=redirect_admission_models.MAX_ACCEPTANCE_WAIT_SECONDS,
     )
     if wait_seconds is None:
         return EXIT_REFUSED
@@ -70,7 +70,7 @@ def control_redirect_from_args(args: argparse.Namespace) -> int:
             details=_store_error_details(error),
         )
         return EXIT_REFUSED
-    except redirect_admission.RedirectAdmissionError as error:
+    except redirect_admission_models.RedirectAdmissionError as error:
         cli_common.print_error(
             args,
             command_name=COMMAND_REDIRECT,
@@ -95,7 +95,7 @@ def control_redirect_from_args(args: argparse.Namespace) -> int:
 
 def _report_submission(
     args: argparse.Namespace,
-    outcome: redirect_admission.SubmissionOutcome,
+    outcome: redirect_admission_models.SubmissionOutcome,
     *,
     expected_target: redirect_store_models.RedirectTarget | None,
 ) -> int:
@@ -135,7 +135,7 @@ def _report_submission(
 
 
 def _submission_error_text(
-    outcome: redirect_admission.SubmissionOutcome,
+    outcome: redirect_admission_models.SubmissionOutcome,
     stage: str,
 ) -> str:
     subject = (
@@ -153,7 +153,9 @@ def _submission_error_text(
     return f"{subject} is {stage}{why}: {STAGE_DESCRIPTIONS[stage]}"
 
 
-def _submission_hint(outcome: redirect_admission.SubmissionOutcome) -> str | None:
+def _submission_hint(
+    outcome: redirect_admission_models.SubmissionOutcome,
+) -> str | None:
     """Say what to do next, and in the one ambiguous case what not to do.
 
     An ``uncertain`` submission is the case worth spending words on: the request
@@ -161,18 +163,18 @@ def _submission_hint(outcome: redirect_admission.SubmissionOutcome) -> str | Non
     is an operator who reads "not accepted" and sends the correction again --
     which is how one correction becomes two.
     """
-    if outcome.outcome == redirect_admission.OUTCOME_UNCERTAIN:
+    if outcome.outcome == redirect_admission_models.OUTCOME_UNCERTAIN:
         return RECONCILE_HINT
-    if outcome.outcome == redirect_admission.OUTCOME_UNAVAILABLE:
+    if outcome.outcome == redirect_admission_models.OUTCOME_UNAVAILABLE:
         if outcome.operation_id is None:
             return "resubmit once a run that serves redirects holds this plan"
         return (
             "the request is durably settled, so no later run will act on it; "
             "resubmit once a run holds this plan again"
         )
-    if outcome.reason == redirect_admission.REFUSE_RUN_PAUSED:
+    if outcome.reason == redirect_admission_models.REFUSE_RUN_PAUSED:
         return "a paused run is answered through the mailbox, not interrupted"
-    if outcome.reason == redirect_admission.REFUSE_STALE_TARGET:
+    if outcome.reason == redirect_admission_models.REFUSE_STALE_TARGET:
         return "the live turn is not the one named; re-read `asl status` and resubmit"
     return None
 

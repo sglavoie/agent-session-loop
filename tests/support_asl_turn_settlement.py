@@ -22,6 +22,7 @@ from agent_session_loop import (
     plans_status_tables,
     readiness_gate,
     review_cycle,
+    review_verdict_gate,
     run_coordination_control_drain,
     run_inputs,
     session_verification,
@@ -58,7 +59,7 @@ MOVED_CALLS = frozenset(
         "handoff_guards._enforce_plan_artifact_guard",
         "handoff_guards._append_progress_entry",
         "session_verification._enforce_session_verification",
-        "session_verification._enforce_review_verdict",
+        "review_verdict_gate._enforce_review_verdict",
         "plans_status_tables.sync_derived_status_ledgers",
         "readiness_gate._refresh_active_readiness_state",
         "commit_settlement._registered_session_commit_targets",
@@ -235,7 +236,7 @@ class SettlementTestCase(unittest.TestCase):
             self.recorder("drain", None),
         )
         self.patch(
-            session_verification,
+            review_verdict_gate,
             "_enforce_review_verdict",
             self.recorder("verdict", ("pass", None)),
         )

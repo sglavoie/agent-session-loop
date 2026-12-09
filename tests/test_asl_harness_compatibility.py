@@ -28,6 +28,8 @@ from contextlib import redirect_stdout
 from pathlib import Path
 
 from agent_session_loop import harness_compatibility as compat
+from agent_session_loop import harness_compatibility_models as compat_models
+from agent_session_loop import harness_version_probe as compat_probe
 from tests import asl_live_redirect_acceptance as live
 from tests import run_suite
 from tests.asl_harness_compatibility_support import (
@@ -43,34 +45,38 @@ class VersionParsingTests(unittest.TestCase):
         # The three real shapes, captured from the installed CLIs. Each vendor
         # puts the number in a different place, which is why the parser matches
         # the dotted-number shape rather than the surrounding prose.
-        self.assertEqual("0.149.1", compat.parse_version("codex-cli 0.149.1"))
-        self.assertEqual("2.1.231", compat.parse_version("2.1.231 (Claude Code)"))
+        self.assertEqual("0.149.1", compat_probe.parse_version("codex-cli 0.149.1"))
+        self.assertEqual("2.1.231", compat_probe.parse_version("2.1.231 (Claude Code)"))
         self.assertEqual(
             "1.0.80",
-            compat.parse_version(
+            compat_probe.parse_version(
                 "GitHub Copilot CLI 1.0.80.\nRun 'copilot update' to check for updates."
             ),
         )
 
     def test_rejects_output_with_no_dotted_version(self) -> None:
-        self.assertIsNone(compat.parse_version(""))
-        self.assertIsNone(compat.parse_version("version 7"))
-        self.assertIsNone(compat.parse_version("no version here"))
+        self.assertIsNone(compat_probe.parse_version(""))
+        self.assertIsNone(compat_probe.parse_version("version 7"))
+        self.assertIsNone(compat_probe.parse_version("no version here"))
 
     def test_version_key_orders_numerically_not_lexically(self) -> None:
-        self.assertLess(compat.version_key("1.0.9"), compat.version_key("1.0.10"))
-        self.assertLess(compat.version_key("0.99.0"), compat.version_key("1.0.0"))
+        self.assertLess(
+            compat_probe.version_key("1.0.9"), compat_probe.version_key("1.0.10")
+        )
+        self.assertLess(
+            compat_probe.version_key("0.99.0"), compat_probe.version_key("1.0.0")
+        )
 
     def test_version_key_truncates_at_a_non_numeric_segment(self) -> None:
         # A prerelease orders as its release. Refusing a specific prerelease is
         # the blocked-list's job, not the comparator's.
-        self.assertEqual((1, 2, 3), compat.version_key("1.2.3-beta.1"))
-        self.assertEqual((1, 2), compat.version_key("1.2.x.9"))
+        self.assertEqual((1, 2, 3), compat_probe.version_key("1.2.3-beta.1"))
+        self.assertEqual((1, 2), compat_probe.version_key("1.2.x.9"))
 
 
 class ClassificationTests(unittest.TestCase):
     def test_pinned_latest_and_previous_are_supported(self) -> None:
-        for harness, policy in compat.POLICY.items():
+        for harness, policy in compat_models.POLICY.items():
             for version in policy.pinned_versions():
                 result = compat.classify(harness, version)
                 self.assertEqual("supported", result.status, f"{harness} {version}")
@@ -102,8 +108,8 @@ class ClassificationTests(unittest.TestCase):
         self.assertTrue(result.blocks)
 
     def test_explicitly_blocked_version_blocks_even_inside_the_window(self) -> None:
-        policy = compat.POLICY["claude"]
-        blocked = compat.HarnessPolicy(
+        policy = compat_models.POLICY["claude"]
+        blocked = compat_models.HarnessPolicy(
             harness="claude",
             version_argv=policy.version_argv,
             latest=policy.latest,
@@ -111,7 +117,9 @@ class ClassificationTests(unittest.TestCase):
             minimum=policy.minimum,
             blocked=("2.1.0",),
         )
-        with unittest.mock.patch.dict(compat.POLICY, {"claude": blocked}, clear=False):
+        with unittest.mock.patch.dict(
+            compat_models.POLICY, {"claude": blocked}, clear=False
+        ):
             result = compat.classify("claude", "2.1.0")
         self.assertEqual("incompatible", result.status)
         self.assertEqual("blocked-version", result.reason)
@@ -123,37 +131,37 @@ class ClassificationTests(unittest.TestCase):
         self.assertFalse(result.blocks)
 
     def test_every_policy_window_is_internally_ordered(self) -> None:
-        for harness, policy in compat.POLICY.items():
+        for harness, policy in compat_models.POLICY.items():
             with self.subTest(harness=harness):
                 self.assertLessEqual(
-                    compat.version_key(policy.minimum),
-                    compat.version_key(policy.previous),
+                    compat_probe.version_key(policy.minimum),
+                    compat_probe.version_key(policy.previous),
                 )
                 self.assertLessEqual(
-                    compat.version_key(policy.previous),
-                    compat.version_key(policy.latest),
+                    compat_probe.version_key(policy.previous),
+                    compat_probe.version_key(policy.latest),
                 )
                 self.assertEqual(harness, policy.harness)
 
     def test_policy_covers_exactly_the_supported_harness_names(self) -> None:
         from agent_session_loop.harnesses import HARNESS_NAMES
 
-        self.assertEqual(set(HARNESS_NAMES), set(compat.POLICY))
+        self.assertEqual(set(HARNESS_NAMES), set(compat_models.POLICY))
 
 
 class ProbeTests(unittest.TestCase):
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()
         self.tmp_path = Path(self._tmp.name)
-        compat.clear_probe_cache()
-        self.addCleanup(compat.clear_probe_cache)
+        compat_probe.clear_probe_cache()
+        self.addCleanup(compat_probe.clear_probe_cache)
         self.addCleanup(self._tmp.cleanup)
 
     def test_probe_reads_a_real_version_string_from_a_fake_cli(self) -> None:
         exe = _write_fake_cli(
             self.tmp_path, "codex", _version_script("codex-cli 0.149.1")
         )
-        probe = compat.probe_executable("codex", str(exe), use_cache=False)
+        probe = compat_probe.probe_executable("codex", str(exe), use_cache=False)
         self.assertEqual("0.149.1", probe.version)
         self.assertEqual("probed", probe.reason)
 
@@ -169,7 +177,7 @@ class ProbeTests(unittest.TestCase):
             f'printf "%s\\n" "$*" >> {str(argv_log)!r}\n'
             'printf "2.1.231 (Claude Code)\\n"\n',
         )
-        compat.probe_executable("claude", str(exe), use_cache=False)
+        compat_probe.probe_executable("claude", str(exe), use_cache=False)
         self.assertEqual(["--version"], argv_log.read_text().split())
 
     def test_nonzero_exit_degrades_to_unknown(self) -> None:
@@ -191,7 +199,7 @@ class ProbeTests(unittest.TestCase):
         )
         result = compat.check_executable("codex", str(exe), use_cache=False)
         self.assertEqual("0.149.1", result.version)
-        probe = compat.probe_executable("codex", str(exe), use_cache=False)
+        probe = compat_probe.probe_executable("codex", str(exe), use_cache=False)
         self.assertIn("\ufffd", probe.raw_output)
 
     def test_timeout_degrades_to_unknown(self) -> None:
@@ -225,7 +233,7 @@ class ProbeTests(unittest.TestCase):
         exe = _write_fake_cli(
             self.tmp_path, "codex", "#!/bin/sh\nprintf 'starting\\n'\nsleep 30\n"
         )
-        probe = compat.probe_executable(
+        probe = compat_probe.probe_executable(
             "codex", str(exe), timeout_seconds=0.5, use_cache=False
         )
         self.assertEqual("probe-timeout", probe.reason)
@@ -250,7 +258,7 @@ class ProbeTests(unittest.TestCase):
             f"#!/bin/sh\n: > {str(marker)!r}\nprintf 'codex-cli 0.149.1\\n'\n",
         )
         with unittest.mock.patch.dict(
-            os.environ, {compat.PROBE_ENV_VAR: "0"}, clear=False
+            os.environ, {compat_probe.PROBE_ENV_VAR: "0"}, clear=False
         ):
             result = compat.check_executable("codex", str(exe), use_cache=False)
         self.assertEqual("unknown", result.status)
@@ -266,16 +274,16 @@ class ProbeTests(unittest.TestCase):
             "printf 'codex-cli 0.149.1\\n'\n",
         )
         for _ in range(3):
-            compat.probe_executable("codex", str(exe))
+            compat_probe.probe_executable("codex", str(exe))
         self.assertEqual(1, len(counter.read_text()))
 
     def test_rewriting_the_executable_invalidates_the_memo(self) -> None:
         exe = _write_fake_cli(
             self.tmp_path, "codex", _version_script("codex-cli 0.148.0")
         )
-        first = compat.probe_executable("codex", str(exe))
+        first = compat_probe.probe_executable("codex", str(exe))
         _write_fake_cli(self.tmp_path, "codex", _version_script("codex-cli 0.149.1"))
-        second = compat.probe_executable("codex", str(exe))
+        second = compat_probe.probe_executable("codex", str(exe))
         self.assertEqual("0.148.0", first.version)
         self.assertEqual("0.149.1", second.version)
 
@@ -308,9 +316,9 @@ class ResolutionTests(unittest.TestCase):
 
 
 class ReportTests(unittest.TestCase):
-    def _results(self, *statuses: str) -> tuple[compat.Compatibility, ...]:
+    def _results(self, *statuses: str) -> tuple[compat_models.Compatibility, ...]:
         versions = {
-            "supported": compat.POLICY["codex"].latest,
+            "supported": compat_models.POLICY["codex"].latest,
             "unknown": "99.0.0",
             "incompatible": "0.1.0",
         }
@@ -339,8 +347,12 @@ class ReportTests(unittest.TestCase):
         payload = compat.report_payload(self._results("supported"))
         decoded = json.loads(json.dumps(payload))
         entry = decoded["harnesses"][0]
-        self.assertEqual(compat.POLICY["codex"].latest, entry["policy"]["latest"])
-        self.assertEqual(compat.POLICY["codex"].minimum, entry["policy"]["minimum"])
+        self.assertEqual(
+            compat_models.POLICY["codex"].latest, entry["policy"]["latest"]
+        )
+        self.assertEqual(
+            compat_models.POLICY["codex"].minimum, entry["policy"]["minimum"]
+        )
 
     def test_exit_code_blocks_only_on_incompatible_by_default(self) -> None:
         self.assertEqual(0, compat.exit_code(self._results("supported"), strict=False))
@@ -364,8 +376,8 @@ class CliTests(unittest.TestCase):
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()
         self.tmp_path = Path(self._tmp.name)
-        compat.clear_probe_cache()
-        self.addCleanup(compat.clear_probe_cache)
+        compat_probe.clear_probe_cache()
+        self.addCleanup(compat_probe.clear_probe_cache)
         self.addCleanup(self._tmp.cleanup)
 
     def _run(self, **overrides: object) -> tuple[int, str]:
@@ -407,7 +419,7 @@ class CliTests(unittest.TestCase):
             os.environ, {"PATH": str(self.tmp_path)}, clear=False
         ):
             lenient, out = self._run(harness=["codex"])
-            compat.clear_probe_cache()
+            compat_probe.clear_probe_cache()
             strict, _ = self._run(harness=["codex"], strict=True)
         self.assertEqual(0, lenient)
         self.assertEqual(3, strict)

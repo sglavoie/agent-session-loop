@@ -57,12 +57,12 @@ def _audit_remote_flags(executable: str, env: Mapping[str, str] | None) -> list[
     Unknown versions retain the legacy restrictions and fail closed if those
     flags are unsupported, rather than silently dropping the restrictions.
     """
-    from . import harness_compatibility
+    from . import harness_version_probe
 
-    probe = harness_compatibility.probe_executable(
+    probe = harness_version_probe.probe_executable(
         "copilot", executable, env=env, use_cache=False
     )
-    if probe.version and harness_compatibility.version_key(probe.version) >= (
+    if probe.version and harness_version_probe.version_key(probe.version) >= (
         1,
         0,
         103,

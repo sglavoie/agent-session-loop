@@ -90,8 +90,8 @@ from . import (
     plans_snapshot,
     ref_observations,
     repository_evidence,
-    run_inputs,
     run_persistence,
+    run_repository_intent,
     run_termination,
     scope_recovery,
     turn_execution_commit,
@@ -179,7 +179,7 @@ def _enforce_workspace_write_guard(
         external_writes=external_write_evidence._turn_external_write_evidence(
             plan_dir=before.plan_dir,
             artifact_paths=(
-                *run_inputs._task_packet_artifact_paths(
+                *run_repository_intent._task_packet_artifact_paths(
                     before.plan_dir, session_id, None
                 ),
                 paths["last_message"],

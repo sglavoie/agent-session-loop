@@ -64,6 +64,7 @@ from . import (
     redirect_ack,
     redirect_ack_attempt,
     redirect_admission,
+    redirect_admission_models,
     redirect_recovery,
     redirect_restart,
     redirect_store_journal,

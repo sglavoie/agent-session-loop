@@ -18,7 +18,8 @@ from contextlib import redirect_stdout
 from pathlib import Path
 
 from agent_session_loop import events, pause_policy
-from agent_session_loop import harness_compatibility as compat
+from agent_session_loop import harness_compatibility_models as compat_models
+from agent_session_loop import harness_version_probe as compat_probe
 from tests import asl_live_redirect_acceptance as live
 from tests.asl_harness_compatibility_support import (
     _acceptance,
@@ -40,8 +41,8 @@ class LiveAcceptanceOptInTests(unittest.TestCase):
     """
 
     def setUp(self) -> None:
-        compat.clear_probe_cache()
-        self.addCleanup(compat.clear_probe_cache)
+        compat_probe.clear_probe_cache()
+        self.addCleanup(compat_probe.clear_probe_cache)
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.tmp_path = Path(self.tmp.name)
@@ -184,7 +185,7 @@ class LiveAcceptanceReportTests(unittest.TestCase):
         # The policy window travels with the evidence so the two cannot be
         # conflated by a reader who only has the report.
         window = report["harnesses"][0]["policy_window"]
-        self.assertEqual(compat.POLICY["codex"].latest, window["latest"])
+        self.assertEqual(compat_models.POLICY["codex"].latest, window["latest"])
         self.assertIn(report["verification_note"], live.format_report(report))
 
     def test_any_failure_makes_the_whole_report_fail(self) -> None:

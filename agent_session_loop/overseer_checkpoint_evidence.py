@@ -10,7 +10,7 @@ from typing import Any
 from . import (
     commit_message,
     overseer_context,
-    overseer_discovery,
+    overseer_discovery_inventory,
     overseer_policy_client,
     state,
 )
@@ -38,7 +38,7 @@ def declared_repositories(
     the case this exists for is reconciliation: the ledger row carries a plan
     directory and nothing about where that plan's code lives.
     """
-    inventory = overseer_discovery.build_inventory(state_dir=state_dir)
+    inventory = overseer_discovery_inventory.build_inventory(state_dir=state_dir)
     for candidate in inventory.candidates:
         if candidate.plan_dir == plan_dir:
             return overseer_policy_client.repositories_for(candidate.repositories)

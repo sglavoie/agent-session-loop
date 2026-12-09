@@ -10,6 +10,7 @@ from agent_session_loop import (
     events,
     mailbox_vocabulary,
     run_prompts,
+    run_repository_intent,
     task_packet,
     turn_preparation,
 )
@@ -138,7 +139,7 @@ class TurnPromptTests(PreparationTestCase):
 
     def test_the_intent_gate_reads_the_rendered_prompt(self) -> None:
         with mock.patch.object(
-            turn_preparation.run_inputs,
+            run_repository_intent,
             "_task_packet_repository_intent_report",
             return_value={"registry_required": True},
         ) as report:
@@ -163,7 +164,7 @@ class TurnPromptTests(PreparationTestCase):
     def test_a_registered_workspace_skips_the_gate_entirely(self) -> None:
         with (
             mock.patch.object(
-                turn_preparation.run_inputs,
+                run_repository_intent,
                 "_task_packet_repository_intent_report",
             ) as report,
             mock.patch.object(turn_preparation.task_packet, "build_task_packet"),
@@ -196,7 +197,7 @@ class TurnPromptTests(PreparationTestCase):
                         report = {"required_state_roots": ["/external/store"]}
                         with (
                             mock.patch.object(
-                                turn_preparation.run_inputs,
+                                run_repository_intent,
                                 "_session_plan_store_state_root_report",
                                 return_value=report,
                             ) as gate,
@@ -213,7 +214,7 @@ class TurnPromptTests(PreparationTestCase):
                                 turn_preparation.run_prompts, "build_resolution_prompt"
                             ),
                             mock.patch.object(
-                                turn_preparation.run_inputs,
+                                run_repository_intent,
                                 "_task_packet_repository_intent_report",
                                 return_value=None,
                             ),

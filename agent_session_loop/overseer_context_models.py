@@ -171,7 +171,7 @@ REFUSALS: tuple[Refusal, ...] = (
 )
 
 
-#: ``mailbox.read_mailbox`` and ``overseer_discovery.build_inventory``, as
+#: ``mailbox.read_mailbox`` and ``overseer_discovery_inventory.build_inventory``, as
 #: parameters. Injected for the same reason the watcher injects its seams: a
 #: test drives the whole boundary without a corpus this process installed.
 ReadMailbox = Callable[..., mailbox_snapshot.MailboxView]

@@ -4,7 +4,13 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from . import intervention, overseer_discovery, state, supervision_liveness
+from . import (
+    intervention,
+    overseer_discovery,
+    overseer_discovery_inventory,
+    state,
+    supervision_liveness,
+)
 from .overseer_resume_models import BuildInventory, Census, Helper, Probe, Refusal
 
 
@@ -12,7 +18,7 @@ def census(
     *,
     plan_dir: str,
     state_dir: str | Path | None = None,
-    build_inventory: BuildInventory = overseer_discovery.build_inventory,
+    build_inventory: BuildInventory = overseer_discovery_inventory.build_inventory,
     probe: Probe = supervision_liveness.probe,
 ) -> Census:
     """Establish who is already working this plan, from two independent sources.

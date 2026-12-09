@@ -11,6 +11,7 @@ from typing import Any
 from agent_session_loop import (
     events,
     overseer_discovery,
+    overseer_discovery_inventory,
     plans_files,
     plans_snapshot,
     run_payloads,
@@ -114,7 +115,7 @@ class _Corpus:
         return lock_path
 
     def inventory(self) -> overseer_discovery.Inventory:
-        return overseer_discovery.build_inventory(state_dir=self.state_root)
+        return overseer_discovery_inventory.build_inventory(state_dir=self.state_root)
 
     def only(self) -> overseer_discovery.Candidate:
         inventory = self.inventory()

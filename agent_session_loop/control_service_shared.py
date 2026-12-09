@@ -48,6 +48,7 @@ from . import (
     harnesses,
     intervention,
     redirect_admission,
+    redirect_admission_models,
     redirect_cli,
     redirect_recovery,
     redirect_store_models,

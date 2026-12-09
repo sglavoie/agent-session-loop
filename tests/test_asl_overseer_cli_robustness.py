@@ -17,6 +17,7 @@ from agent_session_loop import (
     overseer_context,
     overseer_context_reader,
     overseer_discovery,
+    overseer_discovery_inventory,
     overseer_store_ledger,
     overseer_store_models,
     state,
@@ -46,7 +47,9 @@ class PlanResolutionTests(_OverseerCase):
 
     def test_two_records_proving_one_plan_are_refused_as_ambiguous(self) -> None:
         own = state.plan_state_dir(self.plan, self.fleet.state_root)
-        inventory = overseer_discovery.build_inventory(state_dir=self.fleet.state_root)
+        inventory = overseer_discovery_inventory.build_inventory(
+            state_dir=self.fleet.state_root
+        )
         (candidate,) = inventory.candidates
         twin = overseer_discovery.Inventory(
             state_root=inventory.state_root,

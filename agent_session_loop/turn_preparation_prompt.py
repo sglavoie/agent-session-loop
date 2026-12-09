@@ -15,8 +15,8 @@ from . import (
     redirect_ack_carry,
     review_delta,
     review_transitions,
-    run_inputs,
     run_prompts,
+    run_repository_intent,
     run_selection,
     task_packet,
     task_packet_lookups,
@@ -245,13 +245,13 @@ def prepare_turn_prompt(
     packet_intent_report = (
         None
         if workspace is not None
-        else run_inputs._task_packet_repository_intent_report(
+        else run_repository_intent._task_packet_repository_intent_report(
             prompt,
             root=cwd,
-            artifact_paths=run_inputs._task_packet_artifact_paths(
+            artifact_paths=run_repository_intent._task_packet_artifact_paths(
                 snapshot.plan_dir, session_id, inputs.predecessor_id
             ),
-            exempt_roots=run_inputs._runner_owned_roots(
+            exempt_roots=run_repository_intent._runner_owned_roots(
                 snapshot.plan_dir, args.state_dir, run_dir=ctx.run_dir
             ),
             provenance_roots=preflight_footprint.plan_provenance_exempt_roots(
@@ -263,7 +263,7 @@ def prepare_turn_prompt(
         ctx.record_final_snapshot(snapshot)
         ctx.pause(
             reason=events.PAUSE_REASON_REPOSITORY_REGISTRY_REQUIRED,
-            message=run_inputs._repository_intent_message(
+            message=run_repository_intent._repository_intent_message(
                 packet_intent_report,
                 subject=f"task packet for {session_label}",
             ),
@@ -281,7 +281,7 @@ def prepare_turn_prompt(
             resolution_source=resolution_source,
             paused=True,
         )
-    state_root_report = run_inputs._session_plan_store_state_root_report(
+    state_root_report = run_repository_intent._session_plan_store_state_root_report(
         snapshot.plan_dir,
         session_id,
         state_dir_arg=args.state_dir,

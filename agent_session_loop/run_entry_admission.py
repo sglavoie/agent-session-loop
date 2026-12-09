@@ -21,9 +21,9 @@ from . import (
     plans_snapshot,
     preflight_auto_repair,
     repository_registration,
-    run_inputs,
     run_outcome,
     run_prompts,
+    run_repository_intent,
     verification_models,
 )
 
@@ -82,14 +82,14 @@ def emit_repository_intent_refusal(
     intent_report: Any,
 ) -> None:
     """Emit the ``repository-registry-required`` refusal payload."""
-    registration, registration_error = run_inputs._apply_repository_registry(
+    registration, registration_error = run_repository_intent._apply_repository_registry(
         initial_snapshot,
         cwd=verification_context.root,
     )
     payload = run_outcome._error_payload(
         args,
         reason=events.PAUSE_REASON_REPOSITORY_REGISTRY_REQUIRED,
-        message=run_inputs._repository_intent_message(
+        message=run_repository_intent._repository_intent_message(
             intent_report, registration=registration
         ),
         paused=True,
