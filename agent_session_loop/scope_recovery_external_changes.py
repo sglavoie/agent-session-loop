@@ -401,8 +401,9 @@ def _finish_checkpoint(progress: dict[str, Any], current: dict[str, Any]) -> Non
             and not (
                 old_refs[ref] == intent["head_before"]
                 and new_refs[ref] == head
+                # No owner check: an alias sharing the target's Git store sees
+                # the same ref move to the proven checkpoint commit.
                 and ref == progress["proposal"]["head_refs"][key]
-                and progress["proposal"]["owners"][repository] == target["alias"]
             )
             for ref in old_refs
         ):
