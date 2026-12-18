@@ -93,6 +93,7 @@ def _regate_reopened_plan(
         trigger=trigger,
     )
     with persistence.lock:
+        payload.setdefault("readiness_gate_history", []).append(gate)
         payload["readiness_gate_reopened"] = gate
         persistence.write_state(payload)
     if gate["ok"] or _allow_not_loop_ready(args):

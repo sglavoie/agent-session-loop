@@ -72,6 +72,19 @@ class TurnPromptTests(PreparationTestCase):
             resolution_seq=4,
         )
 
+    def test_explicit_context_append_requires_external_write_authority(self) -> None:
+        snapshot = self.snapshot()
+        (self.plan_dir / "context.md").write_text(
+            "Read `/other/reference.md`.\n"
+            "- Append the PR notes to `/outside/record.md`."
+        )
+        self.assertTrue(self.prepare(snapshot=snapshot).paused)
+        self.assertFalse(
+            self.prepare(
+                snapshot=snapshot, args=self.args(external_write_root=["/outside"])
+            ).paused
+        )
+
     def test_a_fresh_start_persists_the_prompt_it_sends(self) -> None:
         result = self.prepare()
 
@@ -160,6 +173,26 @@ class TurnPromptTests(PreparationTestCase):
         self.assertEqual(
             {"registry_required": True}, pause["details"]["repository_intent"]
         )
+
+    def test_registry_refusal_keeps_the_mailbox_reference_only(self) -> None:
+        reply = run_prompts._PendingReply(
+            text="private decision",
+            context=self.qna_context(),
+            origin=run_prompts.REPLY_ORIGIN_MAILBOX,
+            process_start=False,
+            question_id="q",
+            reply_message_id="r",
+            reply_seq=41,
+        )
+        with mock.patch.object(
+            run_repository_intent,
+            "_task_packet_repository_intent_report",
+            return_value={"registry_required": True},
+        ):
+            self.assertTrue(self.prepare(reply=reply).paused)
+        details = self.ctx.pauses[0]["details"]
+        self.assertEqual(41, details["pending_reply"]["reply_seq"])
+        self.assertNotIn(reply.text, str(details))
 
     def test_a_registered_workspace_skips_the_gate_entirely(self) -> None:
         with (

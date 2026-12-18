@@ -22,6 +22,7 @@ from . import (
     verification_models,
     workspaces,
 )
+from .contract_models import fenced_line_flags
 
 
 def _runner_owned_roots(
@@ -146,6 +147,38 @@ def _task_packet_artifact_paths(
             plan_dir / plans_session_ids.parse_session_id(predecessor_id).filename
         )
     return tuple(paths)
+
+
+_EXTERNAL_DESTINATION = re.compile(
+    r"^\s*(?:[-*] +)?(?:append [^\n`]{1,240} to|"
+    r"maintain [^\n`]{1,240} at|write [^\n`]{1,240} to) "
+    r"`((?:~/|/)[^`\n]+)`",
+    re.IGNORECASE | re.MULTILINE,
+)
+
+
+def missing_external_destinations(
+    plan_dir: Path, cwd: Path, authorized: Sequence[str]
+) -> list[str]:
+    """Check explicit context instructions, never incidental path mentions."""
+    try:
+        text = plans_files.read_input_text(
+            plan_dir / "context.md", label="plan context"
+        )
+    except plans_errors.InputReadError:
+        return []
+    roots = (plan_dir, cwd, *(Path(root) for root in authorized))
+    lines = text.splitlines()
+    paths = {
+        plans_files.canonicalize_path(match.group(1))
+        for line, fenced in zip(lines, fenced_line_flags(lines), strict=True)
+        if not fenced and (match := _EXTERNAL_DESTINATION.match(line))
+    }
+    return sorted(
+        str(path)
+        for path in paths
+        if not any(path.is_relative_to(root) for root in roots)
+    )
 
 
 _PLAN_STORE_WRITES_RE = re.compile(

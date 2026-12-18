@@ -222,18 +222,46 @@ def terminal_blocker(
         payload, outstanding_id=outstanding["id"] if outstanding is not None else None
     )
     if outstanding or unresolved or unpassed:
-        checks = {check for entry in unresolved for check in entry["checks"]}
+        latest: dict[str, str] = {}
+        for turn in payload.get("turns") or ():
+            verification = (
+                turn.get("verification") if isinstance(turn, Mapping) else None
+            )
+            if not isinstance(verification, Mapping):
+                continue
+            checks = verification.get("checks")
+            if not isinstance(checks, list):
+                continue
+            for check in checks:
+                name = check.get("name") if isinstance(check, Mapping) else None
+                if isinstance(name, str) and check.get("status") in ("pass", "fail"):
+                    latest[name] = f"session {turn.get('session_id')} {check['status']}"
+
+        def describe(name: str) -> str:
+            return f"{name} ({latest[name]})" if name in latest else name
+
+        reasons = [
+            f"Session {entry['session_id']} deferred "
+            f"{', '.join(map(describe, entry['checks']))} "
+            "until an all-clear review"
+            for entry in unresolved
+        ]
         if outstanding:
-            checks.update(check["name"] for check in outstanding["checks"])
-        summary = ", ".join(sorted(checks)) or ", ".join(
-            str(entry["session_id"]) for entry in unpassed
-        )
+            names = ", ".join(
+                describe(check["name"]) for check in outstanding["checks"]
+            )
+            reasons.append(
+                f"Session {outstanding['session_id']} review verification "
+                f"({outstanding['status']}) covers {names}"
+            )
+        if unpassed:
+            reasons.append(
+                "Unpassed sessions "
+                + ", ".join(str(entry["session_id"]) for entry in unpassed)
+            )
         return TerminalBlocker(
             reason=REQUIRED_CHECKS_INCOMPLETE_REASON,
-            message=(
-                "the run cannot report success: required verification did not "
-                f"reach passed for every session ({summary})"
-            ),
+            message="Required verification remains open. " + ". ".join(reasons),
             details={
                 "deferred_unresolved": unresolved,
                 "unpassed_verifications": unpassed,

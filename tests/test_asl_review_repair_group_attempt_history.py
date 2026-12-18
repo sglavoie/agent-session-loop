@@ -315,16 +315,19 @@ class ReviewRepairGroupAttemptHistoryTests(unittest.TestCase):
         self.assertEqual(1, cycle["max_repair_group_attempts"])
         self.assertEqual("runner", cycle["exhausted_repair_group"])
         self.assertEqual(1, cycle["exhausted_repair_group_attempts"])
+        self.assertEqual([], cycle["repair_groups"])
         self.assertEqual(
-            [
-                {
-                    "repair_group": "runner",
-                    "repair_session_id": "3.1",
-                    "finding_ids": ["F2"],
-                }
-            ],
-            cycle["repair_groups"],
+            [{"repair_group": "runner", "finding_ids": ["F2"]}],
+            cycle["declared_repair_groups"],
         )
+        for cap in (1, 2):
+            resume = review_continuation.evaluate_review_continuation(
+                snapshot,
+                self.event_path,
+                max_review_fix_cycles=4,
+                max_repair_group_attempts=cap,
+            )
+            self.assertEqual(cap == 2, resume.eligible, resume)
         # The refused cycle created no child, so it is not another attempt.
         self.assertEqual(
             {"runner": 1},

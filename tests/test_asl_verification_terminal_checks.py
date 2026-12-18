@@ -121,14 +121,19 @@ class TerminalRequiredCheckTests(unittest.TestCase):
 
     def test_an_unredeemed_deferral_blocks_a_terminal_ending(self) -> None:
         self._defer("1", "broad:tests")
+        replay = {
+            "session_id": "2",
+            "verification": {"checks": [{"name": "broad:tests", "status": "pass"}]},
+        }
         blocker = verification_transitions.terminal_blocker(
-            {"reason": "all-complete", "turns": []}, self.event_path
+            {"reason": "all-complete", "turns": [replay]}, self.event_path
         )
         assert blocker is not None
         self.assertEqual(
             blocker.reason, verification_transitions.REQUIRED_CHECKS_INCOMPLETE_REASON
         )
-        self.assertIn("broad:tests", blocker.message)
+        self.assertIn("broad:tests (session 2 pass)", blocker.message)
+        self.assertIn("all-clear review", blocker.message)
         self.assertEqual(len(blocker.details["deferred_unresolved"]), 1)
 
     def test_a_non_utf8_or_deeply_nested_line_spoils_only_itself(self) -> None:
@@ -140,6 +145,7 @@ class TerminalRequiredCheckTests(unittest.TestCase):
         )
         assert blocker is not None
         self.assertIn("broad:tests", blocker.message)
+        self.assertIn("all-clear review", blocker.message)
 
     def test_a_later_all_clear_review_redeems_the_deferral(self) -> None:
         self._defer("1", "broad:tests")

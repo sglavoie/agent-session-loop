@@ -8,8 +8,10 @@ clean-tree assertions under runner-owned commit modes because authoritative
 verification precedes those commits.
 
 Conventional test, lint, check, build and CI commands default to generated-review
-replay. An explicit `review_replay: false` preserves a point-in-time exclusion
-through contract rendering; other custom gates still opt in explicitly.
+replay, including Corepack invocations, package scripts named `verify` or
+ending in `:test`, and Gradle test, build and check tasks.
+An explicit `review_replay: false` preserves a point-in-time exclusion
+through contract rendering. Other custom gates still opt in explicitly.
 Diagnostics remain session-local. Audit commit projections omit carried
 continuation evidence and deduplicate derived repository/head pairs. The abort
 audit recognizes forced redirects only when the exact turn has durable
@@ -38,7 +40,26 @@ the protected session files and selected contract with their launch digests.
 Drift stops the worker and pauses the run for preflight. An answer already
 accepted by the mailbox stays unconsumed. A worker-declared `verify-failed`
 pause requires inspection. Codex's missing code-mode host is recorded as harness degradation.
-The audit evidence index includes each readable turn result.
+The audit evidence index includes each readable turn result, earlier runs'
+deferred verification evidence and digest-checked review files saved under
+`review-<cycle>/` in the run directory. Large guard snapshots are represented
+by digests. A refused move in one linked worktree retains its observing
+aliases and unknown writer without adding a session commit. A user interrupt
+with a matching exit classification no longer counts as a process leak.
+
+A structured findings verdict goes through repair planning before acceptance.
+A resumed run rechecks the current group and cycle budgets before reopening
+repairs. Reopened readiness decisions accumulate in `readiness_gate_history`.
+A rejected completion keeps its provisional snapshot in `execution_after`
+and projects the reopened plan in `after`.
+
+An external source plan named by the manifest is checked for changes even
+when the worker omits it from the handoff. Explicit instructions in context.md
+to append or write to a quoted absolute destination are checked before launch.
+Use `--external-write-root` only for intended data writes.
+If task packet admission blocks a mailbox reply, `--resume` checks the saved
+reply ID against the paused turn's question and retries admission. An explicit
+new answer takes precedence.
 
 Review cycles retain the verdict's declared repair groups even when a cap
 prevents planning. A later all-clear review can settle historical findings

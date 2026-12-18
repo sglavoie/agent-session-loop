@@ -141,7 +141,6 @@ class RecoveryAcceptanceTests(unittest.TestCase):
                 self.subTest(after=after),
                 mock.patch.object(
                     harness_compatibility,
-                    harness_version_probe,
                     "check_harness",
                     side_effect=[probe("initial"), probe(after)],
                 ),

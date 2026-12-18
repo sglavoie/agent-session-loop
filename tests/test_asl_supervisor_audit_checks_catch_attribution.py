@@ -5,11 +5,7 @@ from __future__ import annotations
 import tempfile
 from pathlib import Path
 
-from agent_session_loop import (
-    run_commit,
-    run_commit_paused,
-    supervisor_audit_evidence_constants,
-)
+from agent_session_loop import run_commit, run_commit_paused
 from tests import support_supervisor_audit_catch_attribution as catch_support
 
 
@@ -89,13 +85,11 @@ class DeterministicCheckTests(catch_support.CatchAttributionFixture):
 
             bundle, results = self._audit(history)
 
-            # The audit derives an observed commit from that very head move, and
-            # it is the violation as the guard saw it, not a later commit that
-            # carried the write forward (ASI-9).
-            self.assertIn(
-                supervisor_audit_evidence_constants.OBSERVED_COMMIT_ORIGIN,
-                [c.get("origin") for c in bundle.payload["commits"]["commits"]],
-            )
+            commits = bundle.payload["commits"]
+            (move,) = commits["observed_head_transitions"]
+            self.assertEqual("unknown", move["writer"])
+            self.assertFalse(commits.get("commits"))
+            self.assertFalse(commits.get("commit_groups"))
             self.assertEqual("pass", results["scope-escape"].status)
             self.assertEqual("fail", results["scope-guard-catch"].status)
 

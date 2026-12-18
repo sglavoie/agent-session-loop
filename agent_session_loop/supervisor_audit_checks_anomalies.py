@@ -23,6 +23,15 @@ from .supervisor_audit_vocabulary import (
 from .supervisor_audit_write_scope import _write_scope_session
 
 
+def _user_interrupt(result: Mapping[str, Any]) -> bool:
+    failure = audit_evidence_helpers._mapping(result.get("failure_classification"))
+    return (
+        result.get("interrupted") is True
+        and result.get("returncode") == 130
+        and failure.get("fingerprint") == "interrupted:user"
+    )
+
+
 def _check_resource_anomalies(context: _CheckContext) -> _Verdict:
     anomalies: list[str] = []
     references: list[str] = []
@@ -58,6 +67,7 @@ def _check_resource_anomalies(context: _CheckContext) -> _Verdict:
                 ("interrupted", "was interrupted"),
             )
             if result.get(key) is True
+            and not (key == "interrupted" and _user_interrupt(result))
         ]
         for label in stalled:
             anomalies.append(f"{turn.get('name')} {label}")
@@ -90,7 +100,7 @@ def _check_resource_anomalies(context: _CheckContext) -> _Verdict:
         )
     return _Verdict(
         "pass",
-        f"{len(context.turns)} turn(s) ran without a timeout, an interrupt, an "
+        f"{len(context.turns)} turn(s) had no timeout, unexplained interrupt, "
         "uncleared hang, or a surviving process; "
         f"{automatically_recovered} post-result hang(s) recovered automatically",
         evidence,
@@ -260,6 +270,15 @@ def _check_unclassified_anomalies(context: _CheckContext) -> _Verdict:
                 f"{omission.get('count')} {omission.get('section')} artifact(s) were "
                 f"{omission.get('reason')}"
             )
+    interrupted = {
+        (result.get("session_id"), result.get("turn_index"))
+        for turn in context.turns
+        if _user_interrupt(
+            result := audit_evidence_helpers._mapping(turn.get("result"))
+        )
+        and isinstance(result.get("session_id"), str)
+        and isinstance(result.get("turn_index"), int)
+    }
     unclassified: dict[str, int] = {}
     classified = _classified_failure_sessions(context)
     aborted = _aborted_turns(context)
@@ -287,6 +306,15 @@ def _check_unclassified_anomalies(context: _CheckContext) -> _Verdict:
         if name in _CLASSIFIED_EVENT_NAMES:
             continue
         payload = audit_evidence_helpers._mapping(record.get("payload"))
+        if (
+            name == events.TURN_EXECUTION_FINISHED_EVENT
+            and payload.get("interrupted") is True
+            and payload.get("returncode") == 130
+            and isinstance(payload.get("session_id"), str)
+            and isinstance(payload.get("turn_index"), int)
+            and (payload.get("session_id"), payload.get("turn_index")) in interrupted
+        ):
+            continue
         # `_check_operator_abort` owns every explicitly aborted exit, including
         # missing acknowledgments. Such a defect belongs to that named check.
         if (

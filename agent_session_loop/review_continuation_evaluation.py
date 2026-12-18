@@ -235,8 +235,15 @@ def evaluate_review_continuation(
             repair_scope_gaps=scope_gaps or None,
         )
 
-    if disposition in TERMINAL_REVIEW_DISPOSITIONS and not (
-        recovered_eventless_all_clear and repair_ids
+    # Group exhaustion is terminal only while the selected budget is spent.
+    reconsider_group = (
+        disposition == REVIEW_CYCLE_DISPOSITION_GROUP_EXHAUSTED
+        and selected_group_attempt_cap is not None
+    )
+    if (
+        disposition in TERMINAL_REVIEW_DISPOSITIONS
+        and not reconsider_group
+        and not (recovered_eventless_all_clear and repair_ids)
     ):
         return result("terminal", False, disposition)
 
@@ -280,6 +287,7 @@ def evaluate_review_continuation(
 
     candidate = (
         disposition in BUDGET_REVIEW_DISPOSITIONS
+        or reconsider_group
         or disposition == REVIEW_CYCLE_DISPOSITION_MALFORMED
         or disposition is None
         or withdrawn_materialization

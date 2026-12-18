@@ -241,6 +241,24 @@ def _advance_review_cycle(
         cycle_record["review_output_sha256"],
         cycle_record["review_artifact_sha256"],
     ) = review_delta._review_artifact_digests(snapshot.plan_dir)
+    # A rereview overwrites both canonical files.
+    if payload.get("run_dir"):
+        for path, key in (
+            (
+                review.final_review_output_path(snapshot.plan_dir),
+                "review_output_sha256",
+            ),
+            (
+                review.final_review_artifact_path(snapshot.plan_dir),
+                "review_artifact_sha256",
+            ),
+        ):
+            if cycle_record[key]:
+                persistence.archive_artifact(
+                    path,
+                    Path(payload["run_dir"]) / f"review-{cycle_record['cycle']}",
+                    cycle_record[key],
+                )
     verification = turn_payload.get("verification")
     if outcome == review.REVIEW_OUTCOME_ALL_CLEAR and isinstance(verification, Mapping):
         cycle_record["required_verification_passed"] = (
@@ -327,6 +345,7 @@ def _advance_review_cycle(
             max_repair_group_attempts=cycle_record["max_repair_group_attempts"],
         )
         if exhausted_group is not None:
+            cycle_record["repair_groups"] = []
             cycle_record["exhausted_repair_group"] = exhausted_group.repair_group
             cycle_record["exhausted_repair_group_attempts"] = historical_attempts[
                 exhausted_group.repair_group

@@ -176,8 +176,6 @@ def _classify_external_path(
         ):
             return "workspace-repository"
         return "unregistered-repository"
-    if resolved.exemption == "plan-provenance":
-        return "plan-provenance"
     if workspaces.is_descendant(path, workspace_root, allow_equal=True):
         # Inside the guarded tree but in no repository: a scratch file beside
         # the checkouts. Recorded rather than fatal -- the registry decides
@@ -192,6 +190,8 @@ def _classify_external_path(
         return "workspace-unregistered-path"
     if any(path.is_relative_to(root) for root in authorized_roots):
         return "authorized-external-data"
+    if resolved.exemption == "plan-provenance":
+        return "plan-provenance"
     if any(
         workspaces.is_descendant(path, root, allow_equal=True)
         for root in ephemeral_roots
@@ -332,6 +332,14 @@ def _external_write_evidence(
             continue
         is_authorized = any(Path(key).is_relative_to(root) for root in authorized_roots)
         is_control = any(Path(key).is_relative_to(root) for root in control_plane_roots)
+        if not is_control and not is_authorized and Path(key) in provenance_roots:
+            unclassified[key] = {
+                "reason": EXTERNAL_WRITE_UNCLASSIFIED_REASON,
+                "surface": "plan-provenance",
+                "before": dict(before),
+                "after": after,
+            }
+            continue
         records = authorized if is_authorized and not is_control else control_plane
         records[key] = {
             "before": dict(before),

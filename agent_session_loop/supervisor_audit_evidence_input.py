@@ -51,6 +51,7 @@ from .supervisor_audit_evidence_streams import (
 from .supervisor_audit_evidence_turns import (
     _mark_rejected_turns,
     _mark_unredeemed_deferral_turns,
+    _reference_inherited_failures,
     _stamp_supersessions,
     _turn_directories,
     _turn_section,
@@ -133,6 +134,7 @@ def collect_audit_input(
     _mark_unredeemed_deferral_turns(
         turns, state_payload, event_records, run_id=str(run_id)
     )
+    _reference_inherited_failures(collector, state_dir, run_id, state_payload)
     outstanding = _mapping(state_payload.get("review_verification"))
     result_path = outstanding.get("retry_result_path")
     if isinstance(result_path, str):
@@ -213,6 +215,26 @@ def collect_audit_input(
     ):
         collector.file_digest(candidate, kind="artifact", section="review.artifacts")
 
+    for cycle in _sequence(state_payload.get("review_cycles")):
+        index = _mapping(cycle).get("cycle")
+        if not isinstance(index, int):
+            continue
+        for name, key in (
+            ("final-review.md", "review_output_sha256"),
+            ("final-review.json", "review_artifact_sha256"),
+        ):
+            path = run_dir / f"review-{index}" / name
+            if (
+                cycle.get(key)
+                and collector.locator(path) == f"run/review-{index}/{name}"
+            ):
+                copy_record = collector.file_digest(
+                    path, kind="artifact", section="review.cycles"
+                )
+                if copy_record["available"] and copy_record["sha256"] != cycle[key]:
+                    collector.omissions.record(
+                        "review.cycles", REASON_MALFORMED, str(path)
+                    )
     payload["evidence"] = collector.evidence()
     payload["omissions"] = collector.omissions.to_list()
     _stamp_supersessions(turns)

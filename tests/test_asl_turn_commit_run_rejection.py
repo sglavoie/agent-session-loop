@@ -76,6 +76,10 @@ class TurnCommitRejectionTests(TurnCommitRunCase):
         turn = payload["turns"][-1]
         self.assertEqual("verify-failed", turn["status_result"])
         self.assertEqual("complete", turn["execution_status_result"])
+        self.assertEqual(turn["after"], payload["final_snapshot"])
+        self.assertNotEqual(turn["execution_after"], turn["after"])
+        for key in ("status_changes", "pending_completed", "pending_completed_ids"):
+            self.assertEqual([], turn[key])
         self.assertEqual(
             90.0 if retained_commit else 60.0, turn["total_duration_seconds"]
         )

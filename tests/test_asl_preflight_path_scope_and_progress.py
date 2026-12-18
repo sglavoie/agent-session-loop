@@ -65,6 +65,12 @@ class PreflightPathScopeAndProgressTests(PreflightCoreFixtures):
     def test_clean_tree_gates_are_refused_only_for_runner_owned_commits(self) -> None:
         for argv in (
             ["git", "diff", "--quiet"],
+            [
+                "python3",
+                "-c",
+                "if subprocess.run(['git','diff','--quiet','HEAD','--',f])"
+                ".returncode: sys.exit('uncommitted changes')",
+            ],
             ["sh", "-c", 'test -z "$(git status --porcelain)"'],
             [
                 "python3",

@@ -105,11 +105,11 @@ class PreparationBoundaryTests(unittest.TestCase):
                     f"back to the loop (turn_preparation.py:{statement.lineno})",
                 )
         self.assertEqual(
-            6,
+            7,
             pauses,
-            "the six refusals that live here are the malformed review scope, "
+            "the seven refusals that live here are the malformed review scope, "
             "the conversation-recovery gate, the ineligible repair child, its "
-            "dirty writable set, the repository-intent gate, and the "
+            "dirty writable set, repository intent, external destinations, and the "
             "plan-store state-root gate",
         )
 

@@ -259,6 +259,8 @@ def prepare_turn_prompt(
             ),
         )
     )
+    if reply_source and reply_source.get("reply_message_id"):
+        session_details = {**session_details, "pending_reply": reply_source}
     if packet_intent_report is not None:
         ctx.record_final_snapshot(snapshot)
         ctx.pause(
@@ -281,6 +283,30 @@ def prepare_turn_prompt(
             resolution_source=resolution_source,
             paused=True,
         )
+    if not classification.is_review_session:
+        missing = run_repository_intent.missing_external_destinations(
+            snapshot.plan_dir,
+            workspace.root if workspace else cwd,
+            getattr(args, "external_write_root", None) or (),
+        )
+        if missing:
+            ctx.record_final_snapshot(snapshot)
+            ctx.pause(
+                reason=events.PAUSE_REASON_WORKSPACE_WRITE_GUARD_UNAVAILABLE,
+                message=f"{session_label} lacks write authority for "
+                + ", ".join(missing)
+                + ". Correct context.md or authorize the narrow data directory "
+                "with --external-write-root before launch.",
+                details={**session_details, "required_external_destinations": missing},
+            )
+            return TurnPrompt(
+                prompt=prompt,
+                prompt_kind=prompt_kind,
+                persisted_prompt=persisted_prompt,
+                reply_source=reply_source,
+                resolution_source=resolution_source,
+                paused=True,
+            )
     state_root_report = run_repository_intent._session_plan_store_state_root_report(
         snapshot.plan_dir,
         session_id,

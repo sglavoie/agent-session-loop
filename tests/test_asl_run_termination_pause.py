@@ -304,6 +304,31 @@ class PauseWriteTests(_TerminationCase):
         )
         self.assertIn("retries the outstanding commit group", message)
 
+    def test_expired_worker_question_names_the_reply_target(self) -> None:
+        run_termination.set_pause(
+            self.payload,
+            reason="blocked",
+            message="wait expired",
+            details={"question_id": "worker-id", "mailbox_wait_reason": "expired"},
+        )
+        (hint,) = self.payload["action_required"]["remediation"]
+        self.assertIn("worker-id", hint["message"])
+        self.assertIn("--reply-stdin", hint["message"])
+
+    def test_unobserved_repository_requires_inspection(self) -> None:
+        run_termination.set_pause(
+            self.payload,
+            reason="workspace-write-guard-unavailable",
+            message="missing",
+            details={
+                "workspace_write_guard": {
+                    "unavailable": {"other": {"reason": "repository-not-observed"}}
+                }
+            },
+        )
+        (hint,) = self.payload["action_required"]["remediation"]
+        self.assertEqual(["other"], hint["paths"])
+
     def test_a_closed_question_names_the_explicit_reply_resume_command(self) -> None:
         self.payload["plan_dir"] = "/tmp/plan with 'quotes'"
         self.payload["state_dir"] = "/tmp/custom state/plan-hash"

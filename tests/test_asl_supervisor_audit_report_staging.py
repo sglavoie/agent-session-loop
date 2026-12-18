@@ -321,6 +321,25 @@ class PathKeyedRedactionTests(unittest.TestCase):
         )
         self.collector = supervisor_audit_evidence_collector._Collector(roots)
 
+    def test_redacts_embedded_paths_and_inline_programs(self) -> None:
+        external = "/private/outside/example.bin"
+        script = "print('private application')"
+        payload = self.collector.redact(
+            {
+                "message": f"found {external} (ok)",
+                "argv": ["python3", "-c", script],
+                "detail": f"command exited 0: python3 -c {script}",
+            }
+        )
+        self.assertIn(self.collector.redact(external), payload["message"])
+        self.assertEqual(["python3", "-c"], payload["argv"][:2])
+        self.assertIn("sha256:", payload["detail"])
+        self.assertNotIn("private application", str(payload))
+        log = self.root / "stdout.log"
+        log.write_text(f"see {external}")
+        preview = self.collector.file_preview(log, kind="harness")
+        self.assertNotIn(external, preview["preview"])
+
     def _paths(self, paths: dict[str, Any]) -> dict[str, Any]:
         projected = self.collector.redact(
             {"workspace_write_guard": {"external_writes": {"paths": paths}}}

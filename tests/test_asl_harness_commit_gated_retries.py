@@ -66,6 +66,7 @@ class GatedCommitRetryTests(FakeHarnessIntegrationBase):
 
         self.assertEqual(1, first_completed.returncode, first_completed.stderr)
         self.assertEqual("verify-failed", first_payload["pause_reason"])
+        self.assertEqual("session-paused", first_payload["commits"][-1]["scope"])
         before = refusals.read_text(encoding="utf-8").count("refused")
 
         second_completed, second_payload = self.run_loop_command(

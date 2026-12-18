@@ -193,6 +193,25 @@ class UnclassifiedLaneTests(unittest.TestCase):
             unavailable[self._canonical(self.foreign_record)]["reason"],
         )
 
+    def test_plan_source_requires_write_authority_even_when_unmentioned(self) -> None:
+        before = external_write_evidence_digests._capture_external_write_digests(
+            (self.foreign_record,)
+        )
+        self.foreign_record.write_text("modified")
+        evidence = self._evidence(
+            "done", provenance_roots=(self.foreign_record,), digests_before=before
+        )
+        record = evidence["unclassified"][str(self.foreign_record)]
+        self.assertNotEqual(record["before"], record["after"])
+        approved = self._evidence(
+            f"Updated `{self.foreign_record}`",
+            provenance_roots=(self.foreign_record,),
+            authorized_roots=(self.foreign_store,),
+            digests_before=before,
+        )
+        self.assertFalse(approved["unclassified"])
+        self.assertIn(str(self.foreign_record), approved["authorized"])
+
     def test_explicit_data_root_records_writes_but_does_not_authorize_siblings(
         self,
     ) -> None:

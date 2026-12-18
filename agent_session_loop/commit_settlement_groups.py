@@ -108,6 +108,7 @@ def _run_commit_group(
             commit_index=commit_index,
             session_id=session_id,
             group_id=group_id,
+            scope=group["scope"],
             repository_key=str(target["key"]),
             repository_alias=(
                 str(repository_alias) if repository_alias is not None else None
@@ -130,6 +131,7 @@ def _run_commit_group(
             commit_index=commit_index,
             session_id=session_id,
             group_id=group_id,
+            scope=group["scope"],
             repository_key=str(target["key"]),
             repository_alias=(
                 str(repository_alias) if repository_alias is not None else None

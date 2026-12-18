@@ -50,7 +50,8 @@ def _shed(
         ]
         # Within a tier, the terminal and rejection records go last.
         candidates.sort(key=lambda i: records[i].get("name") in _LAST_SHED_EVENT_NAMES)
-        doomed = sorted(candidates[:batch])
+        ordinary = [i for i in candidates if records[i].get("name") != "turn_started"]
+        doomed = sorted((ordinary or candidates)[:batch])
         for index in reversed(doomed):
             collector.omissions.record("events", REASON_SIZE_CAP, records[index])
             del records[index]

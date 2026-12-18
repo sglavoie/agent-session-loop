@@ -102,7 +102,7 @@ class _ClaudeStreamJsonOutputProcessor(_OutputProcessor):
             text = self._assistant_text(record.get("message"))
             if text:
                 self._assistant_messages.append(text)
-                if not self._emitted_text:
+                if not self._emitted_text and not self._text_buffer:
                     return self._format_text_lines(text)
             return []
         if record_type == "user":

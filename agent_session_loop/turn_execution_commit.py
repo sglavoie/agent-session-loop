@@ -371,6 +371,13 @@ def record_turn_rejected(
         ):
             turn_payload["execution_status_result"] = turn_payload["status_result"]
             turn_payload["status_result"] = reason
+            if reopened and isinstance(payload.get("final_snapshot"), Mapping):
+                turn_payload["execution_after"] = turn_payload.get("after")
+                turn_payload["after"] = payload["final_snapshot"]
+                # A provisional completion has exactly one pending-to-complete change.
+                turn_payload["status_changes"] = []
+                turn_payload["pending_completed"] = []
+                turn_payload["pending_completed_ids"] = []
             result_path = turn_payload.get("result_path")
             if isinstance(result_path, str) and result_path:
                 durability.write_json_file(

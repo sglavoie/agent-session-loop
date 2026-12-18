@@ -122,6 +122,7 @@ class RunReviewSessionEventTests(RunReviewHarnessLifecycleBase):
 
         self.assertEqual(0, completed.returncode, completed.stderr)
         gate = payload["readiness_gate_reopened"]
+        self.assertEqual([gate], payload["readiness_gate_history"])
         self.assertEqual(events.REVIEW_SESSION_CREATED_EVENT, gate["trigger"])
         self.assertTrue(gate["ok"])
         # The appended review session is the one pending session the startup

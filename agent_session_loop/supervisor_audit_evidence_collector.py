@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, cast
@@ -43,6 +44,9 @@ from .supervisor_audit_evidence_redaction import (
     _redact_origin,
     _redact_secrets,
 )
+
+_EMBEDDED_PATH = re.compile(r"""(?<![\w/])/(?!/)[^\s"'<>|,;:()\[\]{}]+""")
+_INLINE_PYTHON = re.compile(r"\bpython(?:\d+(?:\.\d+)*)?\s+-c\s+")
 
 
 class _Collector:
@@ -112,6 +116,8 @@ class _Collector:
                     else json.dumps(value, default=str, sort_keys=True)
                 )
             return self._redact_string(value, key=key, parent=parent)
+        if key in {"snapshot_before", "snapshot_after"} and isinstance(value, Mapping):
+            return self._content_stub(json.dumps(value, sort_keys=True))
         if isinstance(value, Mapping):
             redacted: dict[str, Any] = {}
             for raw_name, item in value.items():
@@ -133,6 +139,19 @@ class _Collector:
             items = list(value)
             if key in _ARGV_KEYS:
                 items = _redact_argv(items)
+                for index, arg in enumerate(items[:-1]):
+                    if (
+                        arg == "-c"
+                        and isinstance(items[index + 1], str)
+                        and any(
+                            isinstance(word, str)
+                            and re.fullmatch(
+                                r"python(?:\d+(?:\.\d+)*)?", Path(word).name
+                            )
+                            for word in items[:index]
+                        )
+                    ):
+                        items[index + 1] = self._content_stub(items[index + 1])
             kept = [
                 self.redact(item, key=key, parent=parent)
                 for item in items[:MAX_SEQUENCE_ITEMS]
@@ -170,13 +189,21 @@ class _Collector:
                 return located
             self.omissions.record("references", REASON_OUTSIDE_APPROVED_ROOTS, text)
             return f"[{REASON_OUTSIDE_APPROVED_ROOTS}:{_sha256_text(text)[:16]}]"
-        cleaned = _redact_secrets(text)
+        cleaned = self._redact_text(text)
         if len(cleaned.encode("utf-8")) <= MAX_INLINE_STRING_BYTES:
             return cleaned
         self.omissions.record(key or "payload", REASON_SIZE_CAP, text)
         return (
             f"{_truncate_utf8(cleaned, MAX_INLINE_STRING_BYTES)}"
             f"…[truncated sha256:{_sha256_text(text)[:16]}]"
+        )
+
+    def _redact_text(self, text: str) -> str:
+        program = _INLINE_PYTHON.search(text)
+        if program:
+            text = text[: program.end()] + self._content_stub(text[program.end() :])
+        return _EMBEDDED_PATH.sub(
+            lambda match: self._redact_path_key(match.group()), _redact_secrets(text)
         )
 
     def _redact_path_keyed(
@@ -264,7 +291,7 @@ class _Collector:
             "byte_count": metadata.byte_count,
             "sha256": metadata.sha256,
             "truncated": metadata.truncated,
-            "preview": _redact_secrets(metadata.preview),
+            "preview": self._redact_text(metadata.preview),
         }
         self._previews.append(record)
         return record
@@ -291,7 +318,7 @@ class _Collector:
             "byte_count": len(encoded),
             "sha256": artifacts.sha256_hex(encoded),
             "truncated": truncated,
-            "preview": _redact_secrets(preview),
+            "preview": self._redact_text(preview),
         }
         self._previews.append(record)
         return record

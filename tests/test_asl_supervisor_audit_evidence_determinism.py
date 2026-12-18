@@ -137,7 +137,7 @@ class EvidenceBundleTests(evidence_support.EvidenceBundleFixture):
             record(501, events.RUN_PAUSED_EVENT, {"reason": "x" * 64}),
         ]
         payload: dict[str, Any] = {
-            "events": {"records": chatter + closing},
+            "events": {"records": [record(0, "turn_started", {})] + chatter + closing},
             "mailbox": {"records": []},
             "turns": [],
             "omissions": [],
@@ -158,6 +158,7 @@ class EvidenceBundleTests(evidence_support.EvidenceBundleFixture):
 
         names = [item["name"] for item in payload["events"]["records"]]
         self.assertIn(events.RUN_PAUSED_EVENT, names)
+        self.assertIn("turn_started", names)
         self.assertIn(events.TURN_REJECTED_EVENT, names)
         self.assertEqual(
             0,

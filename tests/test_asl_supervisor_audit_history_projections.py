@@ -155,6 +155,36 @@ class TurnAnomalyClassificationTests(RunHistoryFixture, unittest.TestCase):
         self._write_events(state_dir, records)
         return self._bundle(history).payload["turns"][1]
 
+    def test_inherited_obligation_indexes_its_own_result_and_stderr(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            history = self._history(Path(tmp))
+            turn = history[2] / "runs" / "prior" / "turn-0020-session-8"
+            turn.mkdir(parents=True)
+            stderr = turn / "failed.gz"
+            stderr.write_bytes(b"")
+            record = {"run_id": "prior", "turn_index": 20, "session_id": "8"}
+            self._write_result(
+                turn,
+                {
+                    **record,
+                    "verification": {
+                        "checks": [
+                            {
+                                "name": "broad:test",
+                                "status": "fail",
+                                "stderr_artifact_path": str(stderr),
+                            }
+                        ]
+                    },
+                },
+            )
+            self._deferred_turn(
+                history, pause_details={"deferred_unresolved": [record]}
+            )
+            refs = {item.locator for item in self._bundle(history).evidence}
+            for name in ("result.json", "failed.gz"):
+                self.assertIn("state/runs/prior/turn-0020-session-8/" + name, refs)
+
     def test_a_deferral_the_run_never_redeemed_is_anomalous(self) -> None:
         """ASI-15: the exemption dies with the promise that bought it."""
         with tempfile.TemporaryDirectory() as tmp:

@@ -62,6 +62,7 @@ Three invariants survive the move and are load-bearing:
 
 from __future__ import annotations
 
+import hashlib
 import threading
 from pathlib import Path
 from typing import Any
@@ -320,6 +321,34 @@ class _RunPersistence:
             return
         with self.lock:
             _write_state_payload(payload)
+
+    def archive_artifact(self, source: Path, directory: Path, digest: str) -> None:
+        """Keep the reviewed bytes before the next cycle replaces them."""
+        if not self._write_state or source.is_symlink() or directory.is_symlink():
+            return
+        with self.lock:
+            target = directory / source.name
+            staged = durability.staging_path(target)
+            try:
+                directory.mkdir(exist_ok=True)
+                try:
+                    sha = hashlib.sha256()
+                    with (
+                        source.open("rb") as stream,
+                        durability.open_staging_file(
+                            staged, permissions=0o600
+                        ) as output,
+                    ):
+                        while chunk := stream.read(65536):
+                            sha.update(chunk)
+                            output.write(chunk)
+                    if sha.hexdigest() == digest:
+                        staged.replace(target)
+                finally:
+                    staged.unlink(missing_ok=True)
+            except OSError:
+                # Missing copies are audit omissions and must not mask a verdict.
+                return
 
 
 def _run_persistence(

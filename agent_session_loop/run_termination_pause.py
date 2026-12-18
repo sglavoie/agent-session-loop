@@ -214,10 +214,13 @@ def _pause_remediation(
     unavailable = guard.get("unavailable") if isinstance(guard, Mapping) else None
     if isinstance(unavailable, Mapping):
         paths = []
+        missing = []
         for key, row in unavailable.items():
             node, row_reason = workspace_evidence_bases._unavailable_path_and_reason(
                 row
             )
+            if row_reason == "repository-not-observed":
+                missing.append(str(node or key))
             if row_reason in (
                 external_write_evidence.EXTERNAL_WRITE_UNCLASSIFIED_REASON,
                 external_write_evidence.EXTERNAL_WRITE_UNCLASSIFIED_UNWRITTEN_REASON,
@@ -242,13 +245,26 @@ def _pause_remediation(
                     ),
                 }
             ]
+        if missing:
+            return [
+                {
+                    "check_id": "runtime.repository-not-observed",
+                    "category": reason,
+                    "fix_category": "env-state",
+                    "paths": missing,
+                    "message": "Inspect and preserve local changes in "
+                    + ", ".join(missing)
+                    + ". Remove incidental checkout references or declare the intended "
+                    "repository access and session scope, then rerun preflight.",
+                }
+            ]
     resolution = details.get("mailbox_resolution")
     if (
-        isinstance(resolution, Mapping)
-        and resolution.get("action") == "pause"
-        and pause_policy.classify_pause(reason)["user_action"]
-        == pause_policy.USER_ACTION_REPLY
-    ):
+        (isinstance(resolution, Mapping) and resolution.get("action") == "pause")
+        or details.get("mailbox_wait_reason")
+    ) and pause_policy.classify_pause(reason)[
+        "user_action"
+    ] == pause_policy.USER_ACTION_REPLY:
         command = ["asl", "run", plan_dir or "PLAN_DIR", "--resume", "--reply-stdin"]
         if state_dir:
             command.extend(["--state-dir", state_dir])
@@ -258,17 +274,31 @@ def _pause_remediation(
                 "category": reason,
                 "fix_category": "invocation-fix",
                 "message": (
-                    "The pause resolution closed the mailbox question; it cannot "
-                    "receive another inbox reply. When ready to supply a new "
+                    (
+                        f"Mailbox wait for {details.get('question_id', 'this turn')} "
+                        f"ended ({details['mailbox_wait_reason']}). "
+                        if details.get("mailbox_wait_reason")
+                        else "The pause resolution closed the mailbox question. "
+                        "It cannot receive another inbox reply. "
+                    )
+                    + "When ready to supply a new "
                     f"decision, run `{shlex.join(command)}` with the answer on "
                     "stdin. This explicitly resumes the paused session with the "
-                    "saved run configuration; the session stays paused until then."
+                    "saved run configuration."
                 ),
             }
         ]
     fallback = _runtime_reason_remediation(
         reason, plan_dir=plan_dir, cwd=cwd, details=details
     )
+    pending = details.get("pending_reply")
+    if fallback and isinstance(pending, Mapping):
+        fallback["message"] += (
+            f" Mailbox reply {pending.get('reply_seq')} to question "
+            f"{pending.get('question_id')} "
+            "arrived before launch stopped. After repairing admission, use "
+            "--resume to retry the recorded reply for this session."
+        )
     return [] if fallback is None else [fallback]
 
 

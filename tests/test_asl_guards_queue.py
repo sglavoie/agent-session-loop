@@ -170,7 +170,7 @@ class GuardDrainTests(unittest.TestCase):
             if record["payload"].get("action") in events.GUARD_TERMINAL_ACTIONS
         ]
 
-    def drain(self) -> None:
+    def drain(self, context: dict[str, Any] | None = None) -> None:
         run_coordination_control_drain.drain_external_control_queue(
             plan_dir=self.plan_dir,
             state_dir_arg=str(self.state_dir),
@@ -179,7 +179,7 @@ class GuardDrainTests(unittest.TestCase):
             payload=self.payload,
             event_path=self.event_path,
             control_payload=self.control_payload,
-            context=None,
+            context=context,
             persistence=self.persistence,
             run_control_lock=mock.MagicMock(),
             guard_controller=self.controller,
@@ -199,7 +199,9 @@ class GuardDrainTests(unittest.TestCase):
             deny_commands=["git push origin main"],
             expected_run_id="run-1",
         )
-        self.drain()
+        self.drain({"harness": "claude", "turn_index": 3})
+        self.assertEqual("claude", self.control_payload["guard_harness"])
+        self.assertEqual(3, self.control_payload["guard_turn_index"])
         recorded = self.guard_events()
         self.assertEqual(1, len(recorded))
         self.assertEqual(events.RUN_CONTROL_ACTION_GUARD_APPLIED, recorded[0]["action"])

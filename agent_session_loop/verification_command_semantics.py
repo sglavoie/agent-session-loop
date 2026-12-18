@@ -39,6 +39,16 @@ def durable_suite_command(argv: Sequence[str]) -> bool:
     if not argv:
         return False
     executable = PurePath(argv[0]).name
+    if (
+        executable == "corepack"
+        and len(argv) > 1
+        and argv[1] in {"yarn", "pnpm", "npm"}
+    ):
+        return durable_suite_command(argv[1:])
+    if executable in {"gradle", "gradlew"}:
+        return any(
+            task.rsplit(":", 1)[-1] in {"test", "build", "check"} for task in argv[1:]
+        )
     if executable in ("pytest", "mypy", "pyright", "eslint", "tsc", "shellcheck"):
         return True
     if executable in ("python", "python3"):
@@ -58,6 +68,10 @@ def durable_suite_command(argv: Sequence[str]) -> bool:
     if executable in ("go", "cargo", "swift"):
         return len(argv) > 1 and argv[1] in ("test", "check", "build", "clippy")
     if executable in ("just", "make", "npm", "pnpm", "yarn", "bun", "operator"):
+        if executable in {"npm", "pnpm", "yarn", "bun"} and any(
+            arg == "verify" or arg.endswith(":test") for arg in argv[1:]
+        ):
+            return True
         return any(
             re.fullmatch(r"(?:test|lint|check|build|ci)(?:[-_:].+|[A-Z].*)?", arg)
             for arg in argv[1:]
@@ -79,6 +93,12 @@ def clean_tree_gate(argv: Sequence[str]) -> bool:
             "--staged",
         } and any(arg in ("--quiet", "--exit-code") for arg in argv)
     script = " ".join(argv)
+    # A path-limited diff alone can protect unrelated files.
+    if "uncommitted changes" in script and re.search(
+        r"""['"]git['"]\s*,\s*['"]diff['"]\s*,\s*['"]--quiet['"]\s*,\s*['"]HEAD['"]""",
+        script,
+    ):
+        return True
     return re.search(
         r"git.{0,100}status.{0,100}--porcelain", script, re.DOTALL
     ) is not None and any(

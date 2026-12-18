@@ -20,6 +20,28 @@ from tests.support_supervisor_audit import RUN_ID
 class DeterministicCheckTests(checks_support.DeterministicCheckFixture):
     """Known failure modes reproduce as findings; a clean run passes every lane."""
 
+    def test_user_interrupt_is_neither_a_leak_nor_unclassified(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            history = self._history(Path(tmp))
+            result = self._read_result(history[3])
+            exit_info = dict(
+                session_id="1",
+                turn_index=1,
+                interrupted=True,
+                returncode=130,
+                run_id=RUN_ID,
+            )
+            result.update(
+                exit_info, failure_classification={"fingerprint": "interrupted:user"}
+            )
+            self._write_result(history[3] / "turn-0001-01", result)
+            self._write_events(
+                history[2], [(events.TURN_EXECUTION_FINISHED_EVENT, exit_info)]
+            )
+            _, checks = self._audit(history)
+            for name in ("resource-anomalies", "unclassified-anomalies"):
+                self.assertEqual("pass", checks[name].status, checks[name].detail)
+
     def test_an_unaccountable_restore_refusal_stays_visible(self) -> None:
         for defect in (
             "not-retired",

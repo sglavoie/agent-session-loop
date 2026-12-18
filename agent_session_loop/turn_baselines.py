@@ -23,6 +23,7 @@ from . import (
     handoff_guards,
     plans_models,
     plans_session_scope,
+    preflight_footprint,
     repository_evidence,
     review_guard,
     scope_recovery,
@@ -97,6 +98,13 @@ def capture_turn_baselines(
                     snapshot.plan_dir, state_dir_arg, run_dir=ctx.run_dir
                 ),
                 *authorized_external_roots,
+                *(
+                    source
+                    for source in preflight_footprint.plan_provenance_exempt_roots(
+                        snapshot.plan_dir
+                    )
+                    if not source.is_dir() and not source.is_relative_to(cwd)
+                ),
             ),
             shallow_roots=(
                 external_write_evidence_digests._control_plane_shallow_digest_roots(

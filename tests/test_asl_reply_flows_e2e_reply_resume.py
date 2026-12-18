@@ -21,6 +21,7 @@ from agent_session_loop import (
     mailbox_vocabulary,
     plans_readiness,
     qna,
+    run_coordination_mailbox_question,
     run_prompts,
     state,
 )
@@ -32,6 +33,7 @@ from tests.reply_flow_support import (
 )
 from tests.support import (
     REPO_ROOT,
+    init_git_repo,
     read_jsonl,
 )
 
@@ -238,6 +240,44 @@ class EndToEndReplyResumeTests(rfs.EndToEndReplyResumeCase):
             events.RUN_CONTROL_ACTION_STOP_AFTER_CURRENT_CONSUMED,
             control_actions,
         )
+
+    def test_admission_retries_the_same_mailbox_reply_on_resume(self) -> None:
+        self._write_plan()
+        other = self.tmp_path / "unregistered"
+        init_git_repo(other)
+        process = self._start_live_mailbox_run()
+        question = self._wait_for_runner_question()
+        reply = mailbox_appenders.append_reply(
+            self.plan_dir,
+            question,
+            f"Check `{other}/README.md`.",
+            state_dir=self.state_dir,
+        )
+        stdout, stderr = process.communicate(timeout=LOOP_RUN_TIMEOUT_SECONDS)
+        paused = json.loads(stdout)
+        self.assertEqual(
+            events.PAUSE_REASON_REPOSITORY_REGISTRY_REQUIRED, paused["reason"], stderr
+        )
+        self.assertEqual(
+            reply.id, paused["pause_details"]["pending_reply"]["reply_message_id"]
+        )
+        stale = qna.load_qna_context(self.plan_dir, state_dir=self.state_dir)
+        stale.pause_details["pending_reply"]["reply_seq"] += 1
+        with self.assertRaises(qna.QnAError):
+            run_coordination_mailbox_question.pending_mailbox_reply(stale)
+        other.rename(self.tmp_path / "moved")
+        resumed = subprocess.run(
+            [*process.args, "--resume"],
+            cwd=REPO_ROOT,
+            env=self._base_env("reply-aware"),
+            text=True,
+            capture_output=True,
+            timeout=LOOP_RUN_TIMEOUT_SECONDS,
+        )
+        result = json.loads(resumed.stdout)
+        self.assertEqual("all-complete", result["reason"], resumed.stderr)
+        (turn,) = result["turns"]
+        self.assertEqual(reply.id, turn["reply_source"]["reply_message_id"])
 
     def test_dry_run_reply_preview_preserves_paused_state_for_resume(self) -> None:
         self._write_plan()

@@ -61,6 +61,7 @@ from . import (
     plans_session_ids,
     plans_session_scope,
     review,
+    review_repair_models,
     review_session_contract,
     workspaces,
 )
@@ -402,6 +403,10 @@ def build_generated_review_session_body(
                 "`verification_checks` (non-empty list of completion-contract "
                 "check objects: `command`, `file_exists`, or "
                 "`regex_in_file`)."
+            ),
+            (
+                f"- Use at most {review_repair_models.MAX_REPAIR_GROUPS} distinct "
+                "`repair_group` values. Group related findings by subsystem."
             ),
             (
                 "- A verification check accepts only the keys its own type "

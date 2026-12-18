@@ -93,6 +93,50 @@ def _declared_repository_alias(guard: Mapping[str, Any], key: str) -> str:
     return by_path.get(root, key)
 
 
+def _guard_violation_aliases(guard: Mapping[str, Any]) -> set[str]:
+    """The repository aliases one refused guard recorded violations for."""
+    if not guard or guard.get("passed") is True:
+        return set()
+    aliases: set[str] = set()
+    for raw in _sequence(guard.get("violations")):
+        violation = _mapping(raw)
+        alias = violation.get("alias")
+        repository = violation.get("repository")
+        if not isinstance(alias, str) or not alias:
+            if not isinstance(repository, str) or not repository:
+                continue
+            alias = _declared_repository_alias(guard, repository)
+        aliases.add(alias)
+    return aliases
+
+
+def _guard_caught_keys(guard: Mapping[str, Any]) -> set[str]:
+    """The ``changed`` keys whose repository this guard refused as a violation.
+
+    A caught write's writer is unknown -- the guard sees that a repository
+    outside the session's scope moved, not who moved it -- and whether the
+    catch held is ``scope-escape``'s question. So a head move there is not a
+    commit the refused turn kept (ASI-117, ASI-166).
+    """
+    aliases = _guard_violation_aliases(guard)
+    if not aliases:
+        return set()
+    changed = _mapping(guard.get("changed"))
+    caught = {
+        str(key)
+        for key in changed
+        if _declared_repository_alias(guard, str(key)) in aliases
+    }
+
+    def identity(key: str) -> tuple[str, str, str]:
+        root = key.partition(_WORKTREE_KEY_SEPARATOR)[2]
+        change = _mapping(changed.get(key))
+        return root, str(change.get("head_before")), str(change.get("head_after"))
+
+    linked = {identity(k) for k in caught if _WORKTREE_KEY_SEPARATOR in k}
+    return caught | {str(k) for k in changed if identity(str(k)) in linked}
+
+
 def _observed_repository_writes(
     turns: Sequence[Mapping[str, Any]],
 ) -> list[dict[str, Any]]:
@@ -119,36 +163,68 @@ def _observed_repository_writes(
         carried = _sequence(
             _mapping(guard.get("continuation")).get("carried_repositories")
         )
-        for key, raw_changes in _mapping(guard.get("changed")).items():
+        caught = _guard_caught_keys(guard)
+        linked_moves: dict[tuple[str, str, str], dict[str, Any]] = {}
+        changed = _mapping(guard.get("changed"))
+        # Shared refs also appear in every sibling checkout with a stationary HEAD.
+        moved_refs = [
+            (str(owner).partition(_WORKTREE_KEY_SEPARATOR)[0], ref)
+            for owner, change in changed.items()
+            if _mapping(change).get("head_changed")
+            for ref in _sequence(_mapping(change).get("refs_changed"))
+            if _mapping(ref).get("after") == _mapping(change).get("head_after")
+        ]
+        for key, raw_changes in changed.items():
             if key in carried:
                 continue
             changes = _mapping(raw_changes)
+            head_changed = changes.get("head_changed") is True
             refs = [
                 str(_mapping(entry).get("ref"))
                 for entry in _sequence(changes.get("refs_changed"))
-                if _mapping(entry).get("ref")
+                if (
+                    head_changed
+                    or (str(key).partition(_WORKTREE_KEY_SEPARATOR)[0], entry)
+                    not in moved_refs
+                )
+                and _mapping(entry).get("ref")
                 and not str(_mapping(entry)["ref"]).startswith(
                     _REMOTE_TRACKING_REF_PREFIX
                 )
             ]
-            head_changed = changes.get("head_changed") is True
             if not head_changed and not refs:
                 continue
-            observed.append(
-                {
-                    "turn": turn.get("name"),
-                    "directory": turn.get("directory"),
-                    "repository": _declared_repository_alias(guard, str(key)),
-                    "repository_key": str(key),
-                    "session_id": result.get("session_id"),
-                    "external_activity": key in _mapping(guard.get("external_changes")),
-                    "head_changed": head_changed,
-                    "transition": _mapping(changes.get("head_transition")) or None,
-                    "head_before": changes.get("head_before"),
-                    "head_after": changes.get("head_after"),
-                    "refs_changed": refs,
-                }
-            )
+            alias = _declared_repository_alias(guard, str(key))
+            entry_data = {
+                "turn": turn.get("name"),
+                "directory": turn.get("directory"),
+                "repository": alias,
+                "caught": key in caught,
+                "repository_key": str(key),
+                "session_id": result.get("session_id"),
+                "external_activity": key in _mapping(guard.get("external_changes")),
+                "head_changed": head_changed,
+                "transition": _mapping(changes.get("head_transition")) or None,
+                "head_before": changes.get("head_before"),
+                "head_after": changes.get("head_after"),
+                "refs_changed": refs,
+            }
+            _, separator, root = str(key).partition(_WORKTREE_KEY_SEPARATOR)
+            if separator and root and head_changed:
+                identity = (
+                    root,
+                    str(changes.get("head_before")),
+                    str(changes.get("head_after")),
+                )
+                prior = linked_moves.setdefault(identity, entry_data)
+                if prior is not entry_data:
+                    prior.setdefault("observing_aliases", [prior["repository"]]).append(
+                        alias
+                    )
+                    prior["caught"] |= entry_data["caught"]
+                    prior["external_activity"] |= entry_data["external_activity"]
+                    continue
+            observed.append(entry_data)
     return observed
 
 
@@ -162,6 +238,12 @@ def _observed_head_transitions(
             "repository": entry.get("repository"),
             "transition": entry.get("transition"),
             "external_activity": entry.get("external_activity", False),
+            **({"writer": "unknown"} if entry.get("caught") else {}),
+            **(
+                {"observing_aliases": entry["observing_aliases"]}
+                if "observing_aliases" in entry
+                else {}
+            ),
         }
         for entry in observed
         if entry.get("head_changed") is True
@@ -207,7 +289,7 @@ def _reconcile_observed_commits(
     for entry in observed:
         # A permitted concurrent writer's head move is evidence of activity,
         # not a commit attributable to this session (ASI-166 / ASI-117).
-        if entry.get("external_activity") is True:
+        if entry.get("external_activity") is True or entry.get("caught"):
             continue
         alias = entry.get("repository")
         transition = _mapping(entry.get("transition"))

@@ -8,7 +8,7 @@ from typing import Any
 
 from . import events, state
 from .supervisor_audit_evidence_collector import _Collector
-from .supervisor_audit_evidence_constants import REASON_MALFORMED
+from .supervisor_audit_evidence_constants import REASON_MALFORMED, REASON_MISSING
 from .supervisor_audit_evidence_failures import _turn_shows_failure
 from .supervisor_audit_evidence_helpers import _mapping, _read_json_file, _sequence
 
@@ -155,6 +155,55 @@ def _reference_verification_stderr(
             collector.reference(
                 path, kind="artifact", detail=f"{entry.get('name')} stderr"
             )
+
+
+def _reference_inherited_failures(
+    collector: _Collector, state_dir: Path, run_id: str, payload: Mapping[str, Any]
+) -> None:
+    details = _mapping(payload.get("pause_details"))
+    for item in _sequence(details.get("deferred_unresolved")):
+        entry = _mapping(item)
+        source, index = entry.get("run_id"), entry.get("turn_index")
+        if source == run_id:
+            continue
+        if (
+            not isinstance(source, str)
+            or not source
+            or Path(source).name != source
+            or source == ".."
+            or not isinstance(index, int)
+            or index < 1
+        ):
+            collector.omissions.record("deferred", REASON_MALFORMED, entry)
+            continue
+        directory = state_dir / "runs" / source
+        if collector.locator(directory) != f"state/runs/{source}":
+            continue
+        for turn in _turn_directories(directory):
+            if not turn.name.startswith(f"turn-{index:04d}-"):
+                continue
+            path = turn / state.RESULT_FILE_NAME
+            if (
+                collector.locator(path)
+                != f"state/runs/{source}/{turn.name}/{path.name}"
+            ):
+                continue
+            result, reason = _read_json_file(path)
+            if (
+                isinstance(result, Mapping)
+                and result.get("run_id") == source
+                and result.get("turn_index") == index
+                and result.get("session_id") == entry.get("session_id")
+            ):
+                collector.reference(path, kind="artifact")
+                _reference_verification_stderr(collector, result)
+            else:
+                collector.omissions.record(
+                    "deferred", reason or REASON_MALFORMED, entry
+                )
+            break
+        else:
+            collector.omissions.record("deferred", REASON_MISSING, entry)
 
 
 def _turn_section(collector: _Collector, directory: Path) -> dict[str, Any]:

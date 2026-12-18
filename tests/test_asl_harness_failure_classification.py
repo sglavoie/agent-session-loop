@@ -170,6 +170,18 @@ class HarnessTransportClassificationTests(unittest.TestCase):
         assert degradation is not None
         self.assertTrue(degradation.affected_turn)
 
+    def test_model_refresh_timeout_degrades_only_launch(self) -> None:
+        degradation = harness_failures.classify_harness_degradation(
+            self._result(
+                returncode=0,
+                stderr="2026-12-15T05:06:05Z ERROR codex_models_manager::manager: "
+                "failed to refresh available models: request timed out",
+            )
+        )
+        assert degradation is not None
+        self.assertEqual("model-catalog-refresh-timeout", degradation.marker)
+        self.assertFalse(degradation.affected_turn)
+
     def test_missing_code_mode_host_is_a_degradation(self) -> None:
         result = self._result(
             returncode=0,

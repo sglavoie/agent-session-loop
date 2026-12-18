@@ -35,6 +35,16 @@ class DecodeHarnessLineTests(unittest.TestCase):
 class ClaudeStreamDecodingTests(unittest.TestCase):
     """The Claude renderer survives lines its decoder used to pass through."""
 
+    def test_assistant_snapshot_before_block_stop_does_not_echo_delta(self) -> None:
+        processor = harness_claude._ClaudeStreamJsonOutputProcessor()
+        rendered = processor.process_chunk(
+            "stdout",
+            '{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"Checking."}}}\n'
+            '{"type":"assistant","message":{"content":"Checking."}}\n'
+            '{"type":"stream_event","event":{"type":"content_block_stop"}}\n',
+        )
+        self.assertEqual("claude text: Checking.\n", rendered)
+
     def test_a_lone_surrogate_renders_as_writable_text(self) -> None:
         processor = harness_claude._ClaudeStreamJsonOutputProcessor()
 

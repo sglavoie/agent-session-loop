@@ -264,6 +264,11 @@ def record_guard_outcome(
     }.get(outcome.action, events.RUN_CONTROL_ACTION_GUARD_REJECTED)
     with persistence.lock:
         control_payload["guards"] = [dict(entry) for entry in active]
+        if context and active:
+            control_payload.update(
+                guard_harness=context.get("harness"),
+                guard_turn_index=context.get("turn_index"),
+            )
         control_payload["last_action"] = action
         payload["control"] = dict(control_payload)
         event_payload: dict[str, Any] = {

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 from pathlib import Path
 
 from agent_session_loop import (
@@ -48,6 +49,16 @@ class RunReviewBroadGateDeferralTests(RunReviewHarnessLifecycleBase):
             if turn["session_kind"] == plans_payloads.SESSION_KIND_REVIEW
         ]
         self.assertEqual(2, len(review_turns))
+        for cycle in payload["review_cycles"]:
+            directory = Path(payload["run_dir"]) / f"review-{cycle['cycle']}"
+            for name, key in (
+                ("final-review.md", "review_output_sha256"),
+                ("final-review.json", "review_artifact_sha256"),
+            ):
+                self.assertEqual(
+                    cycle[key],
+                    hashlib.sha256((directory / name).read_bytes()).hexdigest(),
+                )
         first_verification = review_turns[0]["verification"]
         self.assertFalse(first_verification["passed"])
         self.assertEqual(

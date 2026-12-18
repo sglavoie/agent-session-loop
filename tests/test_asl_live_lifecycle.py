@@ -266,7 +266,6 @@ class LifecycleAcceptanceTests(unittest.TestCase):
                 self.subTest(version_after=version_after),
                 mock.patch.object(
                     harness_compatibility,
-                    harness_version_probe,
                     "check_harness",
                     side_effect=[
                         compatibility("1.0.100"),

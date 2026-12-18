@@ -140,6 +140,16 @@ def _stage_turn_launch(frame: RunFrame) -> RunResult | LoopSignal | None:
                 frame.turn_harness
             ).enforces_guard_pretool,
         )
+        guards_at_launch = frame.ctx.guard_controller.to_payload()
+        if guards_at_launch:
+            frame.active_turn["guards"] = guards_at_launch
+            frame.ctx.control_payload.update(
+                guards=guards_at_launch,
+                guard_harness=frame.turn_harness,
+                guard_turn_index=frame.turn_index,
+            )
+            with frame.ctx.persistence.lock:
+                frame.ctx.payload["control"] = dict(frame.ctx.control_payload)
     # A worker's own `asl inbox read` that fails is invisible from here unless
     # it says so; this names where it reports (ASI-169).
     frame.turn_env[control_plane_failures.ENV_VAR] = str(

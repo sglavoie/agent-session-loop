@@ -5,9 +5,12 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from . import supervisor_audit_evidence_commits as audit_evidence_commits
 from . import supervisor_audit_evidence_constants as audit_evidence_constants
 from . import supervisor_audit_evidence_helpers as audit_evidence_helpers
+from .supervisor_audit_evidence_commits import (
+    _guard_caught_keys,
+    _guard_violation_aliases,
+)
 from .supervisor_audit_models import _CheckContext, _joined, _names, _Verdict
 from .supervisor_audit_vocabulary import (
     MUTATION_ARTIFACT_NAME,
@@ -85,13 +88,14 @@ def _check_mutation_commit_guards(context: _CheckContext) -> _Verdict:
         if attempt.get("origin") != audit_evidence_constants.OBSERVED_COMMIT_ORIGIN
     ]
     caught = _guard_caught_repositories(context)
-    held: list[str] = []
+    held = [f"{turn} in {alias}" for turn, alias in sorted(caught)]
     repair_commit_mode = commits.get("repair_commit_mode")
     if ran and not commits.get("commit_mode") and repair_commit_mode != "per-child":
         contradictions.append(
             f"the run made {len(ran)} commit attempt(s) without recording the "
             "commit mode they ran under"
         )
+    attempt_count = len(attempts)
     for attempt in attempts:
         if isinstance(attempt.get("reference"), str):
             references.append(attempt["reference"])
@@ -107,7 +111,7 @@ def _check_mutation_commit_guards(context: _CheckContext) -> _Verdict:
                 attempt.get("origin") == audit_evidence_constants.OBSERVED_COMMIT_ORIGIN
                 and (str(attempt.get("name")), str(alias)) in caught
             ):
-                held.append(f"{attempt.get('name')} in {alias}")
+                attempt_count -= 1
                 continue
             contradictions.append(
                 f"{attempt.get('name')} committed to {alias}, which no session "
@@ -146,6 +150,7 @@ def _check_mutation_commit_guards(context: _CheckContext) -> _Verdict:
             continue
         guarded += 1
         external = _external_change_keys(guard)
+        refused = _guard_caught_keys(guard)
         for key, raw_changes in audit_evidence_helpers._mapping(
             guard.get("changed")
         ).items():
@@ -161,10 +166,9 @@ def _check_mutation_commit_guards(context: _CheckContext) -> _Verdict:
                 "before"
             ) == transition.get("after"):
                 continue
-            alias = audit_evidence_commits._declared_repository_alias(guard, str(key))
             if str(key) in external:
                 external_head_moves += 1
-            elif (str(turn.get("name")), alias) not in caught:
+            elif str(key) not in refused:
                 head_moves += 1
             if not transition:
                 contradictions.append(
@@ -174,6 +178,7 @@ def _check_mutation_commit_guards(context: _CheckContext) -> _Verdict:
                 continue
             relation = transition.get("relation")
             if relation not in {
+                "branch-switch",
                 "created",
                 "deleted",
                 "fast-forward",
@@ -217,7 +222,7 @@ def _check_mutation_commit_guards(context: _CheckContext) -> _Verdict:
     notes: list[str] = []
     if held:
         notes.append(
-            "the guard refused the out-of-scope HEAD move(s) it observed "
+            "the guard refused out-of-scope changes "
             f"({_names(held)}), whose containment scope-escape judges"
         )
     if external_head_moves:
@@ -228,47 +233,12 @@ def _check_mutation_commit_guards(context: _CheckContext) -> _Verdict:
         )
     return _Verdict(
         "pass",
-        f"{guarded} guarded turn(s), {len(attempts) - len(held)} commit "
+        f"{guarded} guarded turn(s), {attempt_count} commit "
         f"attempt(s), {head_moves} worker HEAD move(s), and {history_rewrites} "
         "history rewrite(s) stayed inside the run's declared write scope"
         + (f"; {'; '.join(notes)}" if notes else ""),
         evidence,
     )
-
-
-def _guard_violation_aliases(guard: Mapping[str, Any]) -> set[str]:
-    """The repository aliases one refused guard recorded violations for."""
-    if not guard or guard.get("passed") is True:
-        return set()
-    aliases: set[str] = set()
-    for raw in audit_evidence_helpers._sequence(guard.get("violations")):
-        violation = audit_evidence_helpers._mapping(raw)
-        alias = violation.get("alias")
-        repository = violation.get("repository")
-        if not isinstance(alias, str) or not alias:
-            if not isinstance(repository, str) or not repository:
-                continue
-            alias = audit_evidence_commits._declared_repository_alias(guard, repository)
-        aliases.add(alias)
-    return aliases
-
-
-def _guard_caught_keys(guard: Mapping[str, Any]) -> set[str]:
-    """The ``changed`` keys whose repository this guard refused as a violation.
-
-    A caught write's writer is unknown -- the guard sees that a repository
-    outside the session's scope moved, not who moved it -- and whether the
-    catch held is ``scope-escape``'s question. So a head move there is not a
-    commit the refused turn kept (ASI-117, ASI-166).
-    """
-    aliases = _guard_violation_aliases(guard)
-    if not aliases:
-        return set()
-    return {
-        str(key)
-        for key in audit_evidence_helpers._mapping(guard.get("changed"))
-        if audit_evidence_commits._declared_repository_alias(guard, str(key)) in aliases
-    }
 
 
 def _worker_commits_added(guard: Mapping[str, Any]) -> list[str] | None:

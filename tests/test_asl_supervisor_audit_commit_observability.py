@@ -57,6 +57,28 @@ class CommitObservabilityTests(CommitObservabilityCase):
             self.assertEqual("run/turn-0001-01", attempt["reference"])
             self.assertEqual(["app"], commits["commit_groups"][0]["ordered_aliases"])
 
+    def test_refused_linked_worktree_move_has_one_unknown_writer(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            history = self._worker_committed(tmp)
+            directory = history[3] / "turn-0001-01"
+            result = json.loads((directory / state.RESULT_FILE_NAME).read_text())
+            guard = result["workspace_write_guard"]
+            change = guard["changed"]["app"]
+            guard.update(
+                registered_repositories=[{"alias": "app"}, {"alias": "other"}],
+                passed=False,
+                violations=[{"alias": "other"}],
+                changed={
+                    f"{alias}::worktree::/shared": change for alias in ("app", "other")
+                },
+            )
+            self._write_result(directory, result)
+            commits = self._bundle(history).payload["commits"]
+            (move,) = commits["observed_head_transitions"]
+            self.assertEqual(["app", "other"], move["observing_aliases"])
+            self.assertEqual("unknown", move["writer"])
+            self.assertFalse(commits["attempts"])
+
     def test_allowed_external_head_move_is_observed_but_not_attributed(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             history = self._worker_committed(tmp)

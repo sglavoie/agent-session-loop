@@ -210,6 +210,27 @@ class RunnerPauseTests(DispositionTestCase):
         self.assertIsNone(outcome)
         self.assertEqual(1, len(self.ctx.pauses))
 
+    def test_expired_wait_keeps_only_the_matching_worker_question(self) -> None:
+        question = mock.Mock(
+            id="worker",
+            run_id=self.ctx.run_id,
+            session_id=SESSION_ID,
+            turn_index=1,
+            waiter_origin=mailbox_vocabulary.WAITER_ORIGIN_WORKER,
+        )
+        view = mock.Mock(unanswered_questions=(question, mock.Mock(turn_index=2)))
+        with mock.patch.object(
+            run_coordination_mailbox_question.mailbox, "read_mailbox", return_value=view
+        ):
+            self.settle(
+                prepare_error=run_coordination_wait_models.MailboxWaitUnavailable(
+                    "expired"
+                )
+            )
+        details = self.ctx.pauses[0]["details"]
+        self.assertEqual("worker", details["question_id"])
+        self.assertEqual("expired", details["mailbox_wait_reason"])
+
     def test_an_unpreparable_wait_is_recorded_and_the_run_pauses(self) -> None:
         outcome = self.settle(
             prepare_error=run_coordination_wait_models.MailboxWaitUnavailable(

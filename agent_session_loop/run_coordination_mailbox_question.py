@@ -47,6 +47,41 @@ def runner_pause_can_wait_for_mailbox_reply(
     return bool(policy["user_action"] == pause_policy.USER_ACTION_REPLY)
 
 
+def pending_mailbox_reply(context: qna.QnAContext) -> mailbox_models.MailboxMessage:
+    """Recover only the recorded reply to this paused turn's runner question."""
+    reference = context.pause_details.get("pending_reply")
+    if (
+        context.run_id
+        and context.turn_index is not None
+        and isinstance(reference, dict)
+    ):
+        question_id = mailbox_question_id(
+            plan_dir=context.plan_dir,
+            run_id=context.run_id,
+            session_id=context.session_id,
+            turn_index=context.turn_index,
+        )
+        try:
+            reply = mailbox.find_reply(
+                context.plan_dir, question_id, state_dir=context.state_dir_override
+            )
+        except OSError, mailbox_models.MailboxError:
+            reply = None
+        if (
+            reply is not None
+            and reply.text
+            and reference.get("question_id") == question_id
+            and reference.get("reply_message_id") == reply.id
+            and reference.get("reply_seq") == reply.seq
+        ):
+            return reply
+    raise qna.QnAError(
+        qna.REASON_REPLY_CONTEXT_MISMATCH,
+        "Cannot confirm the pending mailbox reply. Inspect the paused question "
+        "and supply a decision with --reply-stdin.",
+    )
+
+
 def worker_pause_resolution_for_turn(
     *,
     plan_dir: Path,
@@ -85,6 +120,22 @@ def worker_pause_resolution_for_turn(
         ):
             return message
     return None
+
+
+def unanswered_worker_question(
+    view: mailbox_snapshot.MailboxView, run_id: str, session_id: str, turn_index: int
+) -> str | None:
+    return next(
+        (
+            q.id
+            for q in reversed(view.unanswered_questions)
+            if q.run_id == run_id
+            and q.session_id == session_id
+            and q.turn_index == turn_index
+            and q.waiter_origin == mailbox_vocabulary.WAITER_ORIGIN_WORKER
+        ),
+        None,
+    )
 
 
 def mailbox_question_text(context: qna.QnAContext) -> str:
@@ -150,6 +201,12 @@ def ensure_mailbox_question(
             else mailbox_constants.ERROR_MAILBOX_READ
         )
         raise run_coordination_wait_models.MailboxWaitUnavailable(reason) from error
+    worker_id = unanswered_worker_question(view, run_id, session_id, turn_index)
+    if worker_id:
+        text = (
+            f"Reply to {question_id}. This continues worker question {worker_id}.\n\n"
+            + text
+        )[: run_coordination_constants.MAILBOX_QUESTION_TEXT_MAX_CHARS]
     existing = existing_question(view)
     if existing is not None:
         if (

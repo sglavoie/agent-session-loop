@@ -9,9 +9,11 @@ from . import (
     durability,
     events,
     handoff_guards,
+    plans_errors,
     plans_models,
     plans_payloads,
     plans_snapshot,
+    review_repair,
     review_session_contract,
     review_transitions,
     run_persistence,
@@ -57,6 +59,23 @@ def _enforce_review_verdict(
     verdict = handoff_guards._read_review_verdict(
         before.plan_dir, require_artifact=require_artifact
     )
+    if verdict.get("ok") and verdict.get("findings"):
+        error: str | None
+        try:
+            plan = review_repair.plan_review_repair_sessions(
+                before.plan_dir, review_session_id=session_id
+            )
+        except plans_errors.PlanError as exc:
+            error = str(exc)
+        else:
+            error = None if plan.ok else plan.error or plan.reason
+        if error:
+            verdict = {
+                **verdict,
+                "ok": False,
+                "reason": "malformed-review-repair",
+                "error": error,
+            }
     cursor = review_transitions.REVIEW_VERDICT_MACHINE.start()
     # Fingerprint this rejection and compare against the retries already
     # recorded for this session in the current review cycle (read before the

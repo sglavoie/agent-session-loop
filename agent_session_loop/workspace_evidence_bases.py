@@ -172,6 +172,17 @@ def _annotate_history_transitions(
                     _run_git_fn=review_guard._run_git,
                 )
             )
+            transition = raw_changes["head_transition"]
+            if (
+                transition["relation"] in {"rewrite", "rewind"}
+                and not raw_changes.get("refs_changed")
+                and not raw_changes.get("refs_removed")
+                and any(
+                    ref["ref"].startswith("refs/heads/") and ref["after"] == after_head
+                    for ref in raw_changes.get("refs_added", ())
+                )
+            ):
+                transition.update(relation="branch-switch", history_rewrite=False)
         except repository_evidence.RepositoryEvidenceError as error:
             unavailable[str(repository)] = {
                 "after": {

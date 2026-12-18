@@ -97,6 +97,18 @@ class GeneratedReviewReplayTests(unittest.TestCase):
             {"type": "command", "name": "test-ci", "argv": ["just", "testCI"]},
             {
                 "type": "command",
+                "name": "e2e",
+                "argv": ["corepack", "yarn", "test:e2e"],
+            },
+            {"type": "command", "name": "build", "argv": ["./gradlew", "build"]},
+            {"type": "command", "name": "verify", "argv": ["yarn", "verify"]},
+            {
+                "type": "command",
+                "name": "compat",
+                "argv": ["corepack", "pnpm", "compat:test"],
+            },
+            {
+                "type": "command",
                 "name": "ci-paths",
                 "argv": ["go", "test", "./scripts"],
             },
@@ -118,15 +130,24 @@ class GeneratedReviewReplayTests(unittest.TestCase):
         )
         contract = contracts.read_completion_contract(self.plan_dir, "1")
         self.assertEqual(
-            [True, True, False], [c.review_replay for c in contract.verify.checks]
+            [True, True, True, True, True, True, False],
+            [c.review_replay for c in contract.verify.checks],
         )
-        excluded = contracts.check_payload(contract.verify.checks[2])
+        excluded = contracts.check_payload(contract.verify.checks[-1])
         self.assertIs(excluded["review_replay"], False)
         replay = review_session_contract._broad_review_verification_checks(
             self.plan_dir
         )
         self.assertEqual(
-            ["broad:1:test-ci", "broad:1:ci-paths"], [c["name"] for c in replay]
+            [
+                "broad:1:test-ci",
+                "broad:1:e2e",
+                "broad:1:build",
+                "broad:1:verify",
+                "broad:1:compat",
+                "broad:1:ci-paths",
+            ],
+            [c["name"] for c in replay],
         )
 
     def test_pending_generated_review_refresh_preserves_lifetime_sections(

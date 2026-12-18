@@ -65,6 +65,11 @@ _TRANSPORT_DEGRADATION_RE = re.compile(
     re.IGNORECASE | re.MULTILINE,
 )
 _ANSI_COLOR_RE = re.compile(r"\x1b\[[0-9;]*m")
+_CATALOG_TIMEOUT_RE = re.compile(
+    r"^\S+\s+ERROR\s+codex_models_manager::manager:\s+"
+    r"failed to refresh available models: request timed out",
+    re.MULTILINE,
+)
 _CODE_MODE_HOST_DEGRADATION_RE = re.compile(
     r"^\S+\s+ERROR\s+codex_core::tools::router:\s+"
     r"(?:error=)?failed to spawn code-mode host\b[^\n]*"
@@ -352,6 +357,9 @@ def classify_harness_degradation(
     if match is None:
         match = _CODE_MODE_HOST_DEGRADATION_RE.search(text)
         marker = CODE_MODE_HOST_DEGRADATION_MARKER
+    if match is None:
+        match = _CATALOG_TIMEOUT_RE.search(text)
+        marker = "model-catalog-refresh-timeout"
     if match is None:
         return None
     return DegradationClassification(

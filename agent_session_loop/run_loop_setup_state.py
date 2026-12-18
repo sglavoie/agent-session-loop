@@ -25,8 +25,10 @@ from . import (
     run_control,
     run_coordination_control_drain,
     run_coordination_mailbox_poll,
+    run_coordination_mailbox_question,
     run_coordination_reply_state,
     run_coordination_terminal,
+    run_entry_resume,
     run_inputs,
     run_outcome,
     run_payloads,
@@ -192,12 +194,26 @@ def _open_run_state(frame: RunFrame) -> RunResult | None:
         frame.orphan_candidates = []
 
     frame.reply_context = None
-    if frame.reply_text is not None:
+    recovered = None
+    resume_reply = False
+    if frame.reply_text is None and getattr(frame.args, "resume", False):
+        previous = run_entry_resume._load_resume_state(
+            frame.args.plan_dir, frame.args.state_dir
+        )
+        details = previous.get("pause_details") if previous else None
+        resume_reply = isinstance(details, dict) and "pending_reply" in details
+    if frame.reply_text is not None or resume_reply:
         try:
             frame.reply_context = qna.load_qna_context(
                 frame.snapshot.plan_dir,
                 state_dir=frame.args.state_dir,
             )
+            if resume_reply:
+                recovered = run_coordination_mailbox_question.pending_mailbox_reply(
+                    frame.reply_context
+                )
+                frame.reply_text = recovered.text
+                frame.reply_origin = run_prompts.REPLY_ORIGIN_MAILBOX
         except qna.QnAError as error:
             frame.payload = run_outcome._error_payload(
                 frame.args,
@@ -247,6 +263,9 @@ def _open_run_state(frame: RunFrame) -> RunResult | None:
             context=frame.reply_context,
             origin=frame.reply_origin,
             process_start=True,
+            question_id=recovered.to if recovered else None,
+            reply_message_id=recovered.id if recovered else None,
+            reply_seq=recovered.seq if recovered else None,
         )
         if frame.reply_text is not None and frame.reply_context is not None
         else None

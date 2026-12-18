@@ -9,6 +9,7 @@ from typing import Any
 from . import (
     clock,
     harnesses,
+    mailbox,
     mailbox_models,
     mailbox_vocabulary,
     plans_models,
@@ -175,6 +176,19 @@ def settle_runner_pause(
                 reason=error.reason,
                 persistence=ctx.persistence,
             )
+            pause_details["mailbox_wait_reason"] = error.reason
+            try:
+                view = mailbox.read_mailbox(after.plan_dir, state_dir=state_dir_arg)
+            except OSError, mailbox_models.MailboxError:
+                pass
+            else:
+                worker_id = (
+                    run_coordination_mailbox_question.unanswered_worker_question(
+                        view, ctx.run_id, session_id, turn_index
+                    )
+                )
+                if worker_id:
+                    pause_details["question_id"] = worker_id
             prepared_wait = None
 
         if prepared_wait is not None:
@@ -205,6 +219,11 @@ def settle_runner_pause(
                         reply_seq=reply_message.seq,
                     ),
                     pending_resolution=None,
+                )
+            if wait_result.resolution is None:
+                pause_details.update(
+                    question_id=prepared_wait.question.id,
+                    mailbox_wait_reason=wait_result.reason,
                 )
             if wait_result.resolution is not None:
                 resolution_message = wait_result.resolution

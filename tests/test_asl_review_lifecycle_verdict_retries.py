@@ -26,6 +26,42 @@ ASL_TEST_LANE = "integration"
 class RunReviewVerdictRetryTests(MutatingFakeClaudeMixin):
     """Review verdict retries and ``stop after current`` handling."""
 
+    def test_invalid_repair_check_retries_before_review_completion(self) -> None:
+        self._setup_complete_plan_with_pending_review()
+        finding = _structured_review_finding(
+            verification_checks=[
+                {
+                    "type": "command",
+                    "name": "test",
+                    "argv": [
+                        "bash",
+                        "-c",
+                        "set -o pipefail; test | tee /dev/stderr | grep -q ok",
+                    ],
+                }
+            ]
+        )
+        _, payload = self._run(
+            mode="success-with-review",
+            review_harness="claude",
+            extra_env={
+                "FAKE_CODEX_REVIEW_BODY": (
+                    "## Findings\n"
+                    "- Check agent_session_loop/runner.py, tests/test_asl_review.py "
+                    "and docs/agent-session-loop.md.\n"
+                    "Status: 1 Findings (1 high, 0 med, 0 low)\n"
+                ),
+                "FAKE_CODEX_REVIEW_JSON": json.dumps(
+                    {"version": 2, "outcome": "findings", "findings": [finding]}
+                ),
+            },
+        )
+        self.assertTrue(payload["paused"])
+        retries = self._review_verdict_retries()
+        self.assertTrue(retries, payload["pause_message"])
+        self.assertIn("quiet grep", retries[0]["error"])
+        self.assertEqual("invalid-review-verdict", payload["turns"][0]["status_result"])
+
     def test_invalid_review_verdict_retries_in_run_then_completes(self) -> None:
         review_session = self._setup_complete_plan_with_pending_review()
 

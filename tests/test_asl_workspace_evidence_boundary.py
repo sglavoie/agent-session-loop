@@ -11,6 +11,7 @@ from __future__ import annotations
 import ast
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from agent_session_loop import (
     plans_session_scope,
@@ -127,6 +128,42 @@ class WorkspaceEvidenceBoundaryTests(unittest.TestCase):
                 if writes:
                     observed[node.name] = frozenset(writes)
         self.assertEqual(DURABLE_WRITES, observed)
+
+    def test_new_branch_preserves_divergence_counts_without_claiming_rewrite(
+        self,
+    ) -> None:
+        change = {
+            "head_before": "a",
+            "head_after": "b",
+            "refs_added": [{"ref": "refs/heads/new", "after": "b"}],
+        }
+        with (
+            mock.patch.object(
+                workspace_evidence_bases.repository_evidence,
+                "classify_head_transition",
+                return_value={
+                    "relation": "rewrite",
+                    "commits_removed": 2,
+                    "history_rewrite": True,
+                },
+            ),
+            mock.patch.object(
+                workspace_evidence_bases.repository_evidence,
+                "head_transition_paths",
+                return_value=[],
+            ),
+        ):
+            workspace_evidence_bases._annotate_history_transitions(
+                {"changed": {"repo": change}}, repository_roots={"repo": Path(".")}
+            )
+        self.assertEqual(
+            {
+                "relation": "branch-switch",
+                "commits_removed": 2,
+                "history_rewrite": False,
+            },
+            change["head_transition"],
+        )
 
     def test_the_probe_seam_review_guard_declared_is_satisfied_here(self) -> None:
         # Session 9 typed `_repair_commit_preflight` against a structural

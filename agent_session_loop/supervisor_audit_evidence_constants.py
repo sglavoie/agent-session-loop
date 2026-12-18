@@ -260,6 +260,7 @@ _STATUS_STATE_KEYS = (
     "paused",
     "readiness_gate",
     "readiness_gate_reopened",
+    "readiness_gate_history",
     "readiness_state_active",
     "readiness_state_current",
     "readiness_state_final",
