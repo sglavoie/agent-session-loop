@@ -79,7 +79,13 @@ def _attach_step(session, status: dict, pending: int) -> dict | None:
             heartbeat=heartbeat,
         )
     escalation = session.attach_hang_escalation.observe(_status_snapshot(status))
-    if escalation is not None:
+    if not session.exit_on_hang:
+        if session.attach_hang_escalation.newly_escalated(escalation):
+            heartbeat(
+                f"attached to active run; suspected hang — {escalation['class']}; "
+                "still supervising"
+            )
+    elif escalation is not None:
         heartbeat(
             f"attached to active run; escalating worker_hung — {escalation['class']}"
         )

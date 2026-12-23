@@ -408,7 +408,9 @@ field is the terminal verdict (`ok` is `true` only for a clean completion):
 - `worker_hung` (`ok: false`): a hard hang bar fired on the supervised worker
   (`result_received_process_alive` on consecutive probes, or the idle ceiling)
   and the runner's one automatic recovery did not resume the turn. The helper
-  neither kills nor waits on the child, which keeps the plan lock; `hang`
+  neither kills nor waits on the child, which keeps the plan lock. A detached
+  helper with a mailbox does not stop here: it keeps supervising, and
+  `asl outbox supervise` prints `ACTION hang=<session>`. `hang`
   carries the evidence. Follow
   [quota-and-hangs](../../skills/asl/references/quota-and-hangs.md) before
   signalling or relaunching anything.

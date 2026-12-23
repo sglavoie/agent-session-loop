@@ -58,6 +58,7 @@ class _SupervisionSession:
         mailbox_watcher_factory,
         hang_escalation_probes: int,
         hang_idle_ceiling: float,
+        exit_on_hang: bool,
         wait_quota_reset: bool,
         wall_clock,
         quota_reset_buffer_seconds: float,
@@ -84,6 +85,7 @@ class _SupervisionSession:
         self.quota_wait_ceiling_seconds = quota_wait_ceiling_seconds
         self.max_quota_resumes = max_quota_resumes
         self.quota_wait_slice_seconds = quota_wait_slice_seconds
+        self.exit_on_hang = exit_on_hang
 
         self.mailbox_watcher: _MailboxWatcher | None = None
         self.chunks = 0
@@ -151,6 +153,7 @@ class _SupervisionSession:
                     stall_threshold=stall_threshold,
                     hang_escalation_probes=hang_escalation_probes,
                     hang_idle_ceiling=hang_idle_ceiling,
+                    exit_on_hang=exit_on_hang,
                 )
 
         self.run_invoker = run_invoker

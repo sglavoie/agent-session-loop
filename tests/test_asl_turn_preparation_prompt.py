@@ -85,6 +85,27 @@ class TurnPromptTests(PreparationTestCase):
             ).paused
         )
 
+    def test_every_prompt_shape_says_where_the_worker_may_write(self) -> None:
+        # A turn that writes elsewhere is rejected whole, so the worker has to
+        # be told before it starts rather than after its work is discarded.
+        args = self.args(external_write_root=["/outside/trial"])
+        for overrides in (
+            {},
+            {"reply": self.reply()},
+            {"resolution": self.resolution()},
+        ):
+            with self.subTest(shape=next(iter(overrides), "session")):
+                result = self.prepare(args=args, **overrides)
+                self.assertFalse(result.paused)
+                self.assertIn(
+                    "in the system temporary directory, or /outside/trial. The "
+                    "runner rejects the whole turn",
+                    result.prompt,
+                )
+        self.assertIn(
+            "in the system temporary directory. The runner", self.prepare().prompt
+        )
+
     def test_a_fresh_start_persists_the_prompt_it_sends(self) -> None:
         result = self.prepare()
 

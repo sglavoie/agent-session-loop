@@ -190,6 +190,39 @@ class DetachLaunchTest(unittest.TestCase):
         self.assertTrue(captured["args"].json)
         self.assertFalse(captured["args"].detach)
 
+    def test_only_a_detached_mailbox_helper_supervises_through_a_hang(self) -> None:
+        seen: list = []
+        real_run_autopilot = autopilot.run_autopilot
+
+        def supervisor(parsed, **kwargs):
+            seen.append(kwargs.get("exit_on_hang", True))
+            return {"ok": True, "stage": autopilot.RUN_STAGE, "reason": "complete"}
+
+        self._patch(
+            autopilot,
+            "run_autopilot",
+            lambda args, **kwargs: real_run_autopilot(
+                args, supervisor=supervisor, **kwargs
+            ),
+        )
+        # Without the mailbox nothing reports the hang to the agent, so the
+        # helper still has to leave with it; so does an inline one, whose
+        # caller is waiting on that very result.
+        for command, detach, expected in (
+            (self.command, True, False),
+            (f"{self.command} --no-mailbox", True, True),
+            (self.command, False, True),
+        ):
+            with self.subTest(command=command, detach=detach):
+                self.command = command
+                self.launched.clear()
+                exit_code, _ = self._main(*(["--detach"] if detach else []))
+                self.assertEqual(0, exit_code)
+                if detach:
+                    with redirect_stdout(io.StringIO()):
+                        self.launched[0]["child"]()
+                self.assertEqual(expected, seen[-1])
+
     def test_failed_fork_reports_a_launch_failure(self) -> None:
         def failing_launcher(child, **kwargs):
             raise OSError("cannot fork")

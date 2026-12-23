@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import shlex
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
@@ -13,10 +14,13 @@ from . import (
     review,
     review_repair,
 )
+from .formatting import count_noun
 from .review_continuation_groups import (
+    exhausted_repair_group_details,
     exhausted_repair_group_guidance,
 )
 from .review_continuation_models import (
+    BUDGET_REVIEW_DISPOSITIONS,
     REVIEW_CYCLE_DISPOSITION_GROUP_EXHAUSTED,
     REVIEW_CYCLE_DISPOSITION_NOT_LOOP_READY,
     TERMINAL_REVIEW_DISPOSITIONS,
@@ -236,6 +240,77 @@ def review_resume_guidance(
             f"to run the eligible {action} continuation"
         )
     return None
+
+
+def exhausted_review_summary(review_resume: Mapping[str, Any] | None) -> str | None:
+    """Say which findings are open and which repair budget ran out, else ``None``.
+
+    A run that stops here has no pending session and nothing left to launch, so
+    without this sentence every surface reports the plan as finished or names
+    only the checks the open review was holding back.
+    """
+    if not isinstance(review_resume, Mapping):
+        return None
+    blocker = review_resume.get("blocker")
+    if blocker == REVIEW_CYCLE_DISPOSITION_GROUP_EXHAUSTED:
+        exhausted = exhausted_repair_group_details(review_resume)
+        spent = (
+            "its repair attempts are used up"
+            if exhausted is None
+            else f'repair group "{exhausted[0]}" has used its '
+            f"{count_noun(exhausted[1], 'attempt')}"
+        )
+    elif (
+        blocker == "higher-cap-required"
+        and review_resume.get("source_disposition") in BUDGET_REVIEW_DISPOSITIONS
+    ):
+        cap = review_resume.get("selected_cap")
+        spent = (
+            f"{count_noun(cap, 'repair cycle')} used, the most this run allows"
+            if cap
+            else "automatic repair is off"
+        )
+    else:
+        return None
+    finding_ids = [
+        str(finding_id)
+        for group in review_resume.get("repair_groups") or ()
+        for finding_id in group.get("finding_ids") or ()
+    ]
+    findings = (
+        f"{count_noun(len(finding_ids), 'review finding')} still open "
+        f"({', '.join(finding_ids)})"
+        if finding_ids
+        else "review findings still open"
+    )
+    return f"{findings}: {spent}"
+
+
+def exhausted_review_command(
+    review_resume: Mapping[str, Any],
+    plan_dir: str | Path,
+    state_dir: str | Path | None = None,
+) -> str:
+    """The command that allows one more repair of an exhausted review.
+
+    Both budgets are checked because raising only the one that stopped the run
+    would stop the next run on the other.
+    """
+    from . import run_inputs
+
+    command = f"asl run {shlex.quote(str(plan_dir))} --resume"
+    if state_dir is not None:
+        command += f" --state-dir {shlex.quote(str(state_dir))}"
+    exhausted = exhausted_repair_group_details(review_resume)
+    if exhausted is not None:
+        command += f" --max-repair-group-attempts {exhausted[1] + 1}"
+    minimum = review_resume.get("minimum_required_cap")
+    selected = review_resume.get("selected_cap")
+    if type(minimum) is int and (type(selected) is not int or selected < minimum):
+        command += f" --max-review-fix-cycles {minimum}"
+        if minimum > run_inputs.DEFAULT_MAX_REVIEW_FIX_CYCLES_CEILING:
+            command += f" --max-review-fix-cycles-ceiling {minimum}"
+    return command
 
 
 def _unresolved_materialization_blocker(

@@ -54,17 +54,34 @@ from .state_plan_refs import (
 from .state_status_text import _print_text_status
 
 
-def _next_command(snapshot: plans_models.PlanSnapshot) -> dict[str, Any]:
+def _next_command(
+    snapshot: plans_models.PlanSnapshot,
+    review_resume: Mapping[str, Any] | None = None,
+    state_dir: str | Path | None = None,
+) -> dict[str, Any]:
     """Describe what to run next for ``asl status``.
 
     When a pending session remains, returns per-harness ``session-run``
     invocations under the shared ``next_steps`` envelope, ordered by best-effort
     invoking-harness detection so the most likely command surfaces first. When
     every session is complete, returns the exact ``{"complete": true,
-    "message": ...}`` payload whose message matches what ``session-run`` prints.
+    "message": ...}`` payload whose message matches what ``session-run`` prints,
+    unless the final review ran out of repairs with findings open: that plan is
+    not done, so the message says so and names the command that continues it.
     """
     next_pending = snapshot.next_pending
     if next_pending is None:
+        from . import review_continuation
+
+        open_review = review_continuation.exhausted_review_summary(review_resume)
+        if review_resume is not None and open_review is not None:
+            command = review_continuation.exhausted_review_command(
+                review_resume, snapshot.plan_dir, state_dir
+            )
+            return {
+                "complete": True,
+                "message": f"{open_review}. To allow another repair: `{command}`",
+            }
         return {
             "complete": True,
             "message": responses.ALL_SESSIONS_COMPLETE_MESSAGE,
@@ -254,7 +271,7 @@ def status_payload(
         command_guards=_command_guard_payload(runner_state, lock_info=lock_info),
         assurance_report=assurance_projection_payload,
         orphaned_state_candidates=orphaned_state_candidates(snapshot, state_dir),
-        next_command=_next_command(snapshot),
+        next_command=_next_command(snapshot, review_resume, state_dir),
         **cwd_fields,
         **workspace_fields,
     )

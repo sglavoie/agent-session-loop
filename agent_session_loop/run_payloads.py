@@ -376,6 +376,7 @@ def _dry_run_payload(
             "pending_guidance": pending_guidance,
             "workspace": workspace,
             "session_scope": session_scope,
+            "external_write_roots": getattr(args, "external_write_root", None) or (),
         }
     if reply_context is not None and reply_text is not None:
         if use_registered_packet:

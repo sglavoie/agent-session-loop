@@ -138,8 +138,9 @@ DEFAULT_STALL_IDLE_THRESHOLD = 90.0
 # terminal noop below them. Crossing a bar ends supervision with
 # `reason: "worker_hung"` so the supervising session regains control; the
 # `asl run` child is never killed or waited on — it stays alive with the lock
-# held, so re-running the same command re-attaches. Overridable via kwargs
-# only — deliberately not CLI flags.
+# held, so re-running the same command re-attaches. A detached helper keeps
+# supervising instead (`exit_on_hang`). Overridable via kwargs only —
+# deliberately not CLI flags.
 #
 # `DEFAULT_HANG_ESCALATION_PROBES`: consecutive heartbeat ticks whose snapshot
 # carries a runner `hang_suspected` block of the result-received class before

@@ -30,6 +30,14 @@ later exit from this one's.
   call already reported that is still open — the reply failed, or the call
   was cut off before it landed — is reported again after a 30-second wait
   instead of `IDLE`, so a lost reply cannot leave the run waiting unseen.
+- `ACTION hang=<session>` means that session's turn looks stuck: its reply ended
+  over a minute ago with a process still alive, or it has printed nothing for 15
+  minutes without measurable CPU use. The run is still going and still
+  supervised. Tell the user, then reissue the identical command; never signal
+  anything without the user's approval (`quota-and-hangs.md`). One hang is
+  reported once, then again every 30 minutes while it lasts. Under `--json` it
+  arrives as a `hang` object, `null` under every other token. A new question or
+  `LOST` on the same pass is reported first.
 - `DONE outcome=<outcome> seq=<n>` carries this launch's own terminal record:
   stop the loop and do not reissue. Read that `outcome` before trusting the
   helper's result. Every outcome except `error` means the helper wrote and

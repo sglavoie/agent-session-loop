@@ -36,6 +36,7 @@ def _invoke_run(
     stall_threshold: float = DEFAULT_STALL_IDLE_THRESHOLD,
     hang_escalation_probes: int = DEFAULT_HANG_ESCALATION_PROBES,
     hang_idle_ceiling: float = DEFAULT_HANG_IDLE_CEILING,
+    exit_on_hang: bool = True,
 ) -> dict:
     """Start one ``asl run`` chunk, wait with heartbeats, return its JSON.
 
@@ -73,7 +74,8 @@ def _invoke_run(
     wait loop and return a ``{"_worker_hung": True, ...}``
     marker (mirroring the ``_invoke_error`` marker) **without killing or
     waiting on the child** — the ``asl run`` process stays alive with the lock
-    held, so re-running the same supervision command re-attaches.
+    held, so re-running the same supervision command re-attaches. With
+    ``exit_on_hang`` false the verdict is noted once and the wait goes on.
 
     When ``reply_text`` is supplied this launches the resume path: ``asl run``
     is invoked with ``--reply-stdin`` appended and the reply is streamed on the
@@ -248,7 +250,13 @@ def _invoke_run(
                 message = f"chunk {chunk_index}: running, elapsed {int(elapsed)}s"
             heartbeat(message)
             escalation = hang_escalation.observe(tick_snapshot)
-            if escalation is not None:
+            if not exit_on_hang:
+                if hang_escalation.newly_escalated(escalation):
+                    heartbeat(
+                        f"chunk {chunk_index}: suspected hang — "
+                        f"{escalation['class']}; still supervising"
+                    )
+            elif escalation is not None:
                 heartbeat(
                     f"chunk {chunk_index}: escalating worker_hung — "
                     f"{escalation['class']}; leaving the `asl run` child alive"

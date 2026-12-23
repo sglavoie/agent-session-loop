@@ -136,6 +136,15 @@ def _implement_sections(packet: SessionTaskPacket) -> list[str]:
     lines.append(
         "- Do not edit progress.md, manifest readiness metadata, or any lock file."
     )
+    external = "".join(f", or {root}" for root in packet.external_write_roots)
+    lines.append(
+        "- Write every other file inside the repositories this session may "
+        f"change, or in the system temporary directory{external}. The runner "
+        "rejects the whole turn, finished work included, when a file this "
+        "session names was written anywhere else, such as the home directory. "
+        "If the work needs another location, report that as a blocker instead "
+        "of writing there."
+    )
     lines.append(
         "- Do not edit any other session's `session-<id>.md` or "
         "`session-<id>.expand.md`; the runner hashes them before the "

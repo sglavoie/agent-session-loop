@@ -54,8 +54,9 @@ heartbeats go to stderr (the handshake's `stderr_path` under `--detach`). Each h
 `(n/total)`, and `idle <n>s` since the child last emitted output — and escalates
 to a `WARN possibly stalled` line once idle time crosses the stall threshold.
 The WARN is soft: supervision keeps waiting. Above it sit two hard hang bars
-that end supervision with `reason: worker_hung` while leaving the run alive —
-see `quota-and-hangs.md`. To override the runner's cycle cap at launch, include
+that end supervision with `reason: worker_hung` while leaving the run alive.
+Under `--detach` they only add one `suspected hang` line, and
+`asl outbox supervise` reports the hang — see `quota-and-hangs.md`. To override the runner's cycle cap at launch, include
 `--max-review-fix-cycles N` inside the `--command` string (`0` still reviews but creates no repair
 sessions). The same launch command may also set `--max-repair-group-attempts N`
 or `--max-review-fix-cycles-ceiling N` when the operator deliberately wants

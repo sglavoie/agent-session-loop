@@ -90,8 +90,10 @@ class MailboxCliTestsBase(unittest.TestCase):
         session_id: str = "5",
         turn_index: int = 2,
         harness: str | None = None,
+        **fields: Any,
     ) -> None:
         active_turn: dict[str, Any] = {
+            **fields,
             "run_id": run_id,
             "session_id": session_id,
             "turn_index": turn_index,

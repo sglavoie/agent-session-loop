@@ -47,6 +47,7 @@ def supervise_run(
     mailbox_watcher_factory=_MailboxWatcher.from_status,
     hang_escalation_probes: int = DEFAULT_HANG_ESCALATION_PROBES,
     hang_idle_ceiling: float = DEFAULT_HANG_IDLE_CEILING,
+    exit_on_hang: bool = True,
     wait_quota_reset: bool = False,
     wall_clock=_utc_now,
     quota_reset_buffer_seconds: float = DEFAULT_QUOTA_RESET_BUFFER_SECONDS,
@@ -151,7 +152,10 @@ def supervise_run(
     or beyond ``hang_idle_ceiling``): a self-launched chunk's ``_worker_hung``
     marker and the attach path's own :class:`_HangEscalation` tracker both map
     to ``run_result(False, "worker_hung", hang=...)`` — the ``asl run`` child is
-    never killed or waited on, so re-running the same command re-attaches. A
+    never killed or waited on, so re-running the same command re-attaches. With
+    ``exit_on_hang`` false neither bar ends supervision: a detached helper's
+    result is read only once it exits, and the suspicion reaches the agent
+    through ``asl outbox supervise`` while the run is still being watched. A
     bounded ``waiting_for_reply`` state suppresses event-silence warnings only
     until its unsupervised ceiling; an overdue or malformed deadline is reported
     as possibly stalled. Between attach heartbeats the loop only ``os.stat``s
@@ -178,6 +182,7 @@ def supervise_run(
         mailbox_watcher_factory=mailbox_watcher_factory,
         hang_escalation_probes=hang_escalation_probes,
         hang_idle_ceiling=hang_idle_ceiling,
+        exit_on_hang=exit_on_hang,
         wait_quota_reset=wait_quota_reset,
         wall_clock=wall_clock,
         quota_reset_buffer_seconds=quota_reset_buffer_seconds,

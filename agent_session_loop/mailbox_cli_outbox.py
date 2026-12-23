@@ -23,6 +23,7 @@ from . import (
     mailbox_cursors,
     mailbox_models,
     responses,
+    state_mailbox_status,
 )
 
 
@@ -313,6 +314,9 @@ def outbox_supervise_from_args(args: argparse.Namespace) -> int:
         supervision_id,
         first_seen_at=first_seen_at,
     )
+    hang_probe = mailbox_cli_status.supervision_hang_probe(
+        plan_dir, args.state_dir, supervision_id
+    )
     cursor = since
     deadline = time.monotonic() + timeout
     carried_ids = _carried_question_ids(plan_dir, args.state_dir, since)
@@ -335,6 +339,7 @@ def outbox_supervise_from_args(args: argparse.Namespace) -> int:
                 supervisor_id=supervisor_id,
                 include=mailbox_cli_constants.OUTBOX_INCLUDE_SUPERVISION,
                 liveness_probe=liveness_probe,
+                hang_probe=hang_probe,
                 replay_supervision_id=supervision_id,
             )
         except mailbox_models.MailboxError as error:
@@ -370,7 +375,7 @@ def outbox_supervise_from_args(args: argparse.Namespace) -> int:
         open_questions = _open_questions_in(wait_result, plan_dir, args.state_dir)
         if own_supervision_ends or open_questions:
             break
-        if wait_result.lost_reason is not None:
+        if wait_result.lost_reason is not None or wait_result.hang is not None:
             break
         if time.monotonic() >= deadline:
             break
@@ -379,6 +384,9 @@ def outbox_supervise_from_args(args: argparse.Namespace) -> int:
         carried_ids
         and not own_supervision_ends
         and not open_questions
+        # These were reported before; a hang ends the wait early, so putting
+        # them first would repeat them at once and never report the hang.
+        and wait_result.hang is None
         and wait_result.mailbox_view is not None
     ):
         from . import intervention_facts
@@ -396,6 +404,7 @@ def outbox_supervise_from_args(args: argparse.Namespace) -> int:
         )
 
     run_evidence: dict[str, Any] | None = None
+    hang: dict[str, Any] | None = None
     if own_supervision_ends:
         terminal = own_supervision_ends[-1]
         state_token = mailbox_cli_constants.SUPERVISE_TOKEN_DONE
@@ -426,6 +435,28 @@ def outbox_supervise_from_args(args: argparse.Namespace) -> int:
             plan_dir,
             wait_result.lost_reason,
             run_evidence,
+        )
+    elif wait_result.hang is not None:
+        hang = wait_result.hang
+        state_token = mailbox_cli_constants.SUPERVISE_TOKEN_ACTION
+        token = (
+            f"{mailbox_cli_constants.SUPERVISE_TOKEN_ACTION} hang={hang['session_id']}"
+        )
+        mailbox_cursors.write_supervision_cursor(
+            plan_dir,
+            supervision_id,
+            cursor,
+            state_dir=args.state_dir,
+            hang_reported=(hang["episode"], datetime.now(UTC)),
+        )
+        text_lines = mailbox_cli_output.outbox_hang_text_lines(
+            plan_dir,
+            hang,
+            state_mailbox_status.latest_notice(
+                wait_result.mailbox_view,
+                run_id=hang["run_id"],
+                session_id=hang["session_id"],
+            ),
         )
     else:
         state_token = mailbox_cli_constants.SUPERVISE_TOKEN_IDLE
@@ -463,6 +494,7 @@ def outbox_supervise_from_args(args: argparse.Namespace) -> int:
         supervision_id=supervision_id,
         lost_reason=wait_result.lost_reason,
         run_evidence=run_evidence,
+        hang=hang,
         lease_supervision=mailbox_cli_models.LeaseSupervision(
             degraded=lease_degraded,
             renewal_failures=renewal_failures,

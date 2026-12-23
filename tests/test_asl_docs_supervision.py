@@ -43,6 +43,8 @@ class SupervisionDocsTests(unittest.TestCase):
             "reissue the identical command",
             "`ACTION questions=<n>` carries `<n>` question records that no "
             "closure has answered yet",
+            "`ACTION hang=<session>` means that session's turn looks stuck",
+            "never signal anything without the user's approval",
             "`DONE outcome=<outcome> seq=<n>` carries this launch's own "
             "terminal record: stop the loop and do not reissue. Read that "
             "`outcome` before trusting the helper's result",
@@ -198,10 +200,10 @@ class SupervisionDocsTests(unittest.TestCase):
         for marker in (
             "#### Output contract (binding)",
             "A healthy run is silent.",
-            "you may emit text in exactly three cases: (1) a `QUESTION` record "
+            "you may emit text in exactly four cases: (1) a `QUESTION` record "
             "needs the user's answer — relay it and ask; (2) supervision is "
             "blocked and cannot continue without the user; (3) Step 4's final "
-            "report",
+            "report; (4) an `ACTION hang` report",
             "Everything else is forbidden output: acknowledging the launch, "
             "announcing a poll, restating a command you are about to run or "
             "just ran, summarizing an `IDLE` line, reporting elapsed time, "

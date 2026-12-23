@@ -192,6 +192,7 @@ module = [
     "agent_session_loop.handoff_guard_sessions",
     "agent_session_loop.handoff_guard_snapshots",
     "agent_session_loop.handoff_guards",
+    "agent_session_loop.hang_report",
     "agent_session_loop.harness_adapter",
     "agent_session_loop.harness_claude",
     "agent_session_loop.harness_claude_invocation",

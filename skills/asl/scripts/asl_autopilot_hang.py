@@ -64,6 +64,17 @@ class _HangEscalation:
         self._idle_ceiling = idle_ceiling
         self._result_probes = 0
         self._result_episode: object = None
+        self._noted = False
+
+    def newly_escalated(self, escalation: dict | None) -> bool:
+        """Whether this verdict starts a hang not yet noted on the progress stream.
+
+        For a helper that keeps supervising through a hang: every later tick
+        returns the same verdict, and one line per hang is enough.
+        """
+        newly = escalation is not None and not self._noted
+        self._noted = escalation is not None
+        return newly
 
     def observe(self, snapshot: object) -> dict | None:
         """Fold one tick's snapshot; return the escalation verdict or None."""

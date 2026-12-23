@@ -330,6 +330,23 @@ class RunReviewBroadGateDeferralTests(RunReviewHarnessLifecycleBase):
         self.assertEqual("commit-preflight", resume["blocker"])
         self.assertEqual(["2.1"], resume["pending_repair_session_ids"])
 
+    def test_a_run_out_of_repairs_pauses_on_the_open_finding(self) -> None:
+        self._setup_review_with_broad_gate_waiting_for_repair()
+
+        completed, payload = self._run(
+            mode="success-with-review",
+            review_harness="claude",
+            max_review_fix_cycles=0,
+            extra_env={"FAKE_CODEX_REVIEW_OUTCOMES": "findings"},
+        )
+
+        self.assertEqual(1, completed.returncode)
+        self.assertEqual("required-checks-incomplete", payload["pause_reason"])
+        message = payload["pause_message"]
+        self.assertIn("review finding", message.split(". ")[0])
+        self.assertIn("still open", message.split(". ")[0])
+        self.assertIn("Required verification remains open. ", message)
+
     def test_all_clear_preserves_review_with_broad_checks_outstanding(self) -> None:
         review_session = self._setup_review_with_broad_gate_waiting_for_repair()
 

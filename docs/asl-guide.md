@@ -35,7 +35,7 @@ An honored stop lets the current session finish and, when any session is still p
 ### Autopilot skill
 
 The shared `asl` skill (invoked `$asl <exact asl run command>` under Codex or `/asl ...` under Claude/Copilot) supervises one `asl run` end to end: it starts or attaches to the run, polls structured status, auto-retries recoverable pauses, streams the reply back through `--reply-stdin` (never persisting reply text), and relaunches runner-owned same-plan repair/rereview continuations when the command's review harness and absolute cap permit them.
-It stops with a terminal status (`complete`, `max-sessions`, `stopped`, `needs_agent_reply`, `review_findings`, `user_required`, `blocked`, `capped`, `worker_hung`, `status-error`, `run-error`) so the driving agent knows what to do next; `--max-sessions N` is a global session budget that stops cleanly (`max-sessions`, `ok: true`) once `N` sessions have completed, `stopped` (`ok: true`) is the twin clean early stop after an honored `asl control stop-after-current` left sessions pending, `review_findings` means no automatic continuation supported by that command remains, and `worker_hung` (`ok: false`) means a hang bar fired and the still-running child needs the procedure in [quota-and-hangs](../skills/asl/references/quota-and-hangs.md).
+It stops with a terminal status (`complete`, `max-sessions`, `stopped`, `needs_agent_reply`, `review_findings`, `user_required`, `blocked`, `capped`, `worker_hung`, `status-error`, `run-error`) so the driving agent knows what to do next; `--max-sessions N` is a global session budget that stops cleanly (`max-sessions`, `ok: true`) once `N` sessions have completed, `stopped` (`ok: true`) is the twin clean early stop after an honored `asl control stop-after-current` left sessions pending, `review_findings` means no automatic continuation supported by that command remains, and `worker_hung` (`ok: false`, never from a detached helper with a mailbox, which keeps supervising while `asl outbox supervise` reports the hang) means a hang bar fired and the still-running child needs the procedure in [quota-and-hangs](../skills/asl/references/quota-and-hangs.md).
 
 ### Preparation and inspection
 
@@ -118,6 +118,7 @@ command.) `asl outbox supervise` is the
 supervision loop: it wakes only on questions and terminal `supervision-end`
 records, persists its own `--since` cursor per launch, absorbs non-actionable
 wakes, and prints one of `IDLE`, `ACTION questions=<n>`,
+`ACTION hang=<session>` (a turn that looks stuck while the run goes on),
 `DONE outcome=<outcome> seq=<n>`, or `LOST reason=<reason>` at exit code 0, so a
 healthy supervised run produces no terminal output. `LOST` reports a supervising
 helper whose recorded `(pid, process birth time)` identity is gone

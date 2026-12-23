@@ -5,6 +5,7 @@ from __future__ import annotations
 import time
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 from . import (
     mailbox,
@@ -28,6 +29,7 @@ def wait_for_questions(
     supervisor_id: str,
     include: str = mailbox_cli_constants.OUTBOX_INCLUDE_QUESTIONS,
     liveness_probe: Callable[[], str | None] | None = None,
+    hang_probe: Callable[[], dict[str, Any] | None] | None = None,
     replay_supervision_id: str | None = None,
 ) -> mailbox_cli_models.OutboxWaitResult:
     started = time.monotonic()
@@ -37,6 +39,7 @@ def wait_for_questions(
     # the mailbox poll. It starts due, because a short wait that never reaches
     # the first renewal must still be able to report a helper that is gone.
     next_probe_at = started
+    next_hang_probe_at = started
     mailbox_path = mailbox_cursors.mailbox_path_for_plan(plan_dir, state_dir)
     last_successful_view: mailbox_snapshot.MailboxView | None = None
     last_read_error: mailbox_models.MailboxError | None = None
@@ -171,7 +174,15 @@ def wait_for_questions(
                 lost_reason=lost_reason,
             )
 
-        if now >= deadline:
+        # Last, because a question or a lost helper is the more certain report.
+        hang: dict[str, Any] | None = None
+        if hang_probe is not None and now >= next_hang_probe_at:
+            hang = hang_probe()
+            next_hang_probe_at = (
+                now + mailbox_cli_constants.LEASE_RENEW_INTERVAL_SECONDS
+            )
+
+        if hang is not None or now >= deadline:
             if last_read_error is not None:
                 # An earlier snapshot cannot rule out a question or terminal
                 # record added after it. Retry reads within the budget, then
@@ -189,13 +200,14 @@ def wait_for_questions(
                 include=include,
                 supervisor_id=landed_supervisor_id,
                 next_since=next_since,
-                timed_out=True,
+                timed_out=hang is None,
                 lease_supervision=mailbox_cli_models.LeaseSupervision(
                     degraded=lease_degraded,
                     renewal_failures=lease_renewal_failures,
                     renewal_recoveries=lease_renewal_recoveries,
                 ),
                 mailbox_view=last_successful_view,
+                hang=hang,
             )
 
         if now >= next_lease_at:

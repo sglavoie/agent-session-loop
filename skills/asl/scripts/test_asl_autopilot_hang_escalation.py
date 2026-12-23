@@ -258,6 +258,33 @@ class InvokeRunHangEscalationTest(unittest.TestCase):
         self.assertEqual(payload["reason"], "all-complete")
         self.assertNotIn("_worker_hung", payload)
 
+    def test_a_detached_helper_waits_out_a_hang_and_returns_the_result(self) -> None:
+        # The run a hang exit used to abandon: the turn was only quiet, and
+        # finished by itself afterwards.
+        healthy = ({"state": "running", "idle_seconds": 3}, False)
+        hung = (_hung_running_snapshot(), False)
+        beats: list = []
+        payload = autopilot._supervision_session._invoke_run(
+            self._parsed(),
+            chunk_index=1,
+            clock=_counter_clock(),
+            heartbeat=beats.append,
+            heartbeat_interval=0.01,
+            popen=FakeTimeoutPopen(
+                timeout_count=8,
+                stdout='{"ok": true, "paused": false, "reason": "all-complete"}',
+            ),
+            events_tailer=_FakeTailer(
+                [hung, hung, hung, hung, healthy, hung, hung, hung]
+            ),
+            exit_on_hang=False,
+        )
+        self.assertEqual(payload["reason"], "all-complete")
+        joined = "\n".join(beats)
+        # One line per hang, not one per tick: the two are separate hangs.
+        self.assertEqual(joined.count("still supervising"), 2)
+        self.assertNotIn("escalating worker_hung", joined)
+
     def test_idle_ceiling_escalates_without_status_probe(self) -> None:
         tailer = _FakeTailer(
             [({"state": "running", "session_id": "s7", "idle_seconds": 950}, False)]
@@ -396,6 +423,23 @@ class SuperviseRunWorkerHungTest(unittest.TestCase):
         self.assertNotIn("supervised_child_pid", hang)
         self.assertNotIn("detached", hang)
         self.assertIn("escalating worker_hung", "\n".join(beats))
+
+    def test_a_detached_attach_waits_out_a_hang(self) -> None:
+        beats: list = []
+        result = autopilot.supervise_run(
+            dict(self.PARSED),
+            status_invoker=_StatusScript(
+                [_hung_attach_status()] * 4 + [_status_payload(0)]
+            ),
+            run_invoker=_never_run,
+            clock=_counter_clock(),
+            sleep=lambda *_: None,
+            heartbeat=beats.append,
+            exit_on_hang=False,
+        )
+        self.assertTrue(result["ok"], result)
+        self.assertEqual(result["reason"], "complete")
+        self.assertEqual("\n".join(beats).count("still supervising"), 1)
 
     def test_attach_probe_from_a_different_episode_resets_the_count(self) -> None:
         # The attach-path policy instance keys on episode identity too: a

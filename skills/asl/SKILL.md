@@ -28,7 +28,7 @@ The supervise loop needs nothing else; load a reference only when its case arise
 | --- | --- |
 | `references/questions-and-pauses.md` | Before closing a live question, and on any pause: closure commands, the accepted/consumed distinction, live-wait timing, the helper's retry policy, and the registered-workspace and commit-group failures |
 | `references/mid-run-controls.md` | Before sending guidance or a model change, adding a guard, stopping or aborting a run, or redirecting a turn the user authorized; and on a `conversation-recovery-required` or `redirect-successor-blocked` pause |
-| `references/quota-and-hangs.md` | A `quota-exhausted` stop worth sleeping through (`--wait-quota-reset`), or `reason: worker_hung` |
+| `references/quota-and-hangs.md` | A `quota-exhausted` stop worth sleeping through (`--wait-quota-reset`), `ACTION hang=<session>`, or `reason: worker_hung` |
 | `references/review-findings.md` | `reason: review_findings`, or a stalled or exhausted review loop to report |
 | `references/supervisor-audit.md` | The result carries an `assurance` block with findings to report |
 | `references/supervise-tokens.md` | Any token other than `IDLE`, a `LOST` to diagnose, or the stdout-tail fallback when the mailbox is unavailable |
@@ -132,9 +132,9 @@ and do not re-enter the loop.
 #### Output contract (binding)
 
 A healthy run is silent. Between launching the helper and the final report you
-may emit text in exactly three cases: (1) a `QUESTION` record needs the user's
+may emit text in exactly four cases: (1) a `QUESTION` record needs the user's
 answer — relay it and ask; (2) supervision is blocked and cannot continue
-without the user; (3) Step 4's final report.
+without the user; (3) Step 4's final report; (4) an `ACTION hang` report.
 
 Everything else is forbidden output: acknowledging the launch, announcing a
 poll, restating a command you are about to run or just ran, summarizing an
@@ -166,8 +166,9 @@ asl outbox supervise <plan-dir> --supervision-id <launch-identity> [--state-dir 
 - `IDLE` means nothing actionable happened: print nothing and reissue the
   identical command.
 - `ACTION questions=<n>` carries `<n>` question records that no closure has
-  answered yet, framed below the token. Surface them; one still open later
-  is reported again, never hidden behind `IDLE`.
+  answered yet, framed below the token. Surface them; an open one is repeated.
+- `ACTION hang=<session>` means a turn looks stuck while the run goes on: tell
+  the user why, then reissue the command (`references/quota-and-hangs.md`).
 - `DONE outcome=<outcome> seq=<n>` carries this launch's own terminal record:
   stop the loop and do not reissue. `outcome: error` means the helper died
   abnormally, so its result may be missing or truncated: recover run state
@@ -180,17 +181,16 @@ asl outbox supervise <plan-dir> --supervision-id <launch-identity> [--state-dir 
   SIGKILL, and a machine crash leave nothing behind.
 
 Read `references/supervise-tokens.md` for what `DONE` does and does not prove,
-the two `LOST` reasons and their run evidence, and the 30-second cadence of the
-stdout-tail fallback.
+the two `LOST` reasons, and the stdout-tail fallback's 30-second cadence.
 
 Surface every `QUESTION` record immediately, confirm it is still open before
 replying (`references/questions-and-pauses.md`), and keep supervising until a
 `CLOSURE_CONSUMED` record or a terminal pause/result is observed.
 
-Progress heartbeats go to stderr, escalating to `WARN possibly stalled` and
-then to `reason: worker_hung` (`references/quota-and-hangs.md`). Review-loop
-limits belong inside the `--command` string (`--max-review-fix-cycles 0` still
-reviews but creates no repair sessions).
+Progress heartbeats go to stderr, up to a `WARN possibly stalled` or suspected
+hang line (`references/quota-and-hangs.md`). Review-loop limits belong inside
+the `--command` string (`--max-review-fix-cycles 0` still reviews but creates no
+repair sessions).
 
 #### Mid-run controls
 

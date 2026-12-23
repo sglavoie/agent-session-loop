@@ -221,6 +221,10 @@ def terminal_blocker(
     unpassed = unpassed_run_verifications(
         payload, outstanding_id=outstanding["id"] if outstanding is not None else None
     )
+    open_review = review_continuation.exhausted_review_summary(
+        payload.get("review_resume")
+    )
+    because = f"{open_review}. " if open_review is not None else ""
     if outstanding or unresolved or unpassed:
         latest: dict[str, str] = {}
         for turn in payload.get("turns") or ():
@@ -261,7 +265,9 @@ def terminal_blocker(
             )
         return TerminalBlocker(
             reason=REQUIRED_CHECKS_INCOMPLETE_REASON,
-            message="Required verification remains open. " + ". ".join(reasons),
+            message=(
+                f"{because}Required verification remains open. " + ". ".join(reasons)
+            ),
             details={
                 "deferred_unresolved": unresolved,
                 "unpassed_verifications": unpassed,
@@ -277,7 +283,8 @@ def terminal_blocker(
         verdict = verdict if isinstance(verdict, Mapping) else {}
         return TerminalBlocker(
             reason=REVIEW_NOT_CLEAR_REASON,
-            message=(
+            message=because
+            + (
                 "the run cannot report the plan complete: its final review is "
                 "missing or did not come back all-clear"
             ),

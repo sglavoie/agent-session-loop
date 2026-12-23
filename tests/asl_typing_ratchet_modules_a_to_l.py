@@ -147,5 +147,6 @@ RATCHETED_MODULES_A_TO_L = frozenset(
         "agent_session_loop.control_service",
         "agent_session_loop.action_rules",
         "agent_session_loop.control_rules",
+        "agent_session_loop.hang_report",
     }
 )

@@ -28,6 +28,7 @@ from agent_session_loop import (
     config,
     formatting,
     home,
+    review_continuation,
     run_outcome_summary,
     state,
     state_plan_refs,
@@ -234,6 +235,91 @@ class StatusHeadlineTests(unittest.TestCase):
         )
         self.assertIn("paused (blocked)", lines[1])
         self.assertEqual("  Needs you: the worker asked which API to keep", lines[2])
+
+    def test_a_quiet_turn_says_what_it_is_waiting_for(self) -> None:
+        turn = {
+            "session_id": "10",
+            "turn_index": 9,
+            "elapsed_seconds": 11400,
+            "idle_seconds": 9000,
+            "hang_suspected": {
+                "reason": "result_received_process_alive",
+                "detected_at": "2026-11-15T10:00:00+00:00",
+            },
+        }
+        notice = {
+            "run_id": "r1",
+            "session_id": "10",
+            "created_at": "2026-11-15T09:58:00+00:00",
+            "preview": "`just accept` is running; it takes 2 to 3 hours.",
+        }
+        lines = self._headline(
+            runner_state={"run_id": "r1"},
+            active_turn=turn,
+            mailbox={"latest_notice": notice},
+        )
+        self.assertIn("(turn 9, 3h10m00s, no output for 2h30m00s)", lines[1])
+        self.assertIn("Possible hang since ", lines[2])
+        self.assertIn("its reply ended but a process", lines[2])
+        self.assertIn("Worker said at ", lines[3])
+        self.assertIn("it takes 2 to 3 hours.", lines[3])
+
+        # Another session's notice does not explain this turn.
+        lines = self._headline(
+            runner_state={"run_id": "r1"},
+            active_turn={**turn, "session_id": "11", "idle_seconds": 20},
+            mailbox={"latest_notice": notice},
+        )
+        self.assertNotIn("Worker said", "\n".join(lines))
+        self.assertNotIn("no output", lines[1])
+
+    def test_an_exhausted_review_names_the_open_finding(self) -> None:
+        review_resume = {
+            "blocker": "higher-cap-required",
+            "source_disposition": "cycle-cap-exhausted",
+            "selected_cap": 4,
+            "minimum_required_cap": 5,
+            "repair_groups": [{"repair_group": "a", "finding_ids": ["A-01", "A-02"]}],
+        }
+        for runner_state in (
+            {"paused": True, "reason": "required-checks-incomplete"},
+            {"run_finished_at": "x", "reason": "review-findings-unresolved"},
+        ):
+            with self.subTest(reason=runner_state["reason"]):
+                lines = self._headline(
+                    runner_state=runner_state, review_resume=review_resume
+                )
+                self.assertEqual(
+                    "  Needs you: 2 review findings still open (A-01, A-02): "
+                    "4 repair cycles used, the most this run allows; read it with "
+                    "`asl review-verdict dddd11112222-333344445555`",
+                    lines[2],
+                )
+        # Another pause keeps its own reason: the review is not what stopped it.
+        lines = self._headline(
+            runner_state={"paused": True, "reason": "x", "pause_message": "own reason"},
+            review_resume=review_resume,
+        )
+        self.assertEqual("  Needs you: own reason", lines[2])
+
+    def test_the_continue_command_raises_every_spent_budget(self) -> None:
+        command = review_continuation.exhausted_review_command(
+            {
+                "max_repair_group_attempts": 2,
+                "repair_group_attempts": {"a": 2},
+                "repair_groups": [{"repair_group": "a", "finding_ids": ["A-01"]}],
+                "selected_cap": 8,
+                "minimum_required_cap": 9,
+            },
+            "/plans/one plan",
+            "/state",
+        )
+        self.assertEqual(
+            "asl run '/plans/one plan' --resume --state-dir /state "
+            "--max-repair-group-attempts 3 --max-review-fix-cycles 9 "
+            "--max-review-fix-cycles-ceiling 9",
+            command,
+        )
 
     def test_an_open_question_points_at_the_questions_command(self) -> None:
         lines = self._headline(waiting_for_reply={"session_id": "2"})

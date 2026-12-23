@@ -374,7 +374,7 @@ GUIDANCE_REASON_PHRASES: dict[GuidanceDeliveryReason, str] = {
         "this harness cannot be steered mid-turn"
     ),
     GUIDANCE_REASON_AWAITING_CONFIRMATION: (
-        "the harness has not confirmed receipt yet"
+        "handed to the worker, which reads it when its current command ends"
     ),
 }
 

@@ -108,6 +108,7 @@ def prepare_turn_prompt(
     legacy run — a registered workspace states its repositories in the registry
     instead.
     """
+    external_write_roots = getattr(args, "external_write_root", None) or ()
     if reply is not None and resolution is not None:
         raise RuntimeError("reply and resolution continuations are mutually exclusive")
     if reply is not None:
@@ -144,6 +145,7 @@ def prepare_turn_prompt(
                 workspace=workspace,
                 session_scope=session_scope,
                 corrections=corrections,
+                external_write_roots=external_write_roots,
             ).render()
         prompt_kind = "reply"
         # Built as a plain mapping and only then narrowed to the optional the
@@ -201,6 +203,7 @@ def prepare_turn_prompt(
                 workspace=workspace,
                 session_scope=session_scope,
                 corrections=corrections,
+                external_write_roots=external_write_roots,
             ).render()
         prompt_kind = "resolution"
         reply_source = None
@@ -237,6 +240,7 @@ def prepare_turn_prompt(
                 workspace=workspace,
                 session_scope=session_scope,
                 corrections=corrections,
+                external_write_roots=external_write_roots,
             ).render()
         prompt_kind = "session"
         reply_source = None
@@ -287,7 +291,7 @@ def prepare_turn_prompt(
         missing = run_repository_intent.missing_external_destinations(
             snapshot.plan_dir,
             workspace.root if workspace else cwd,
-            getattr(args, "external_write_root", None) or (),
+            external_write_roots,
         )
         if missing:
             ctx.record_final_snapshot(snapshot)

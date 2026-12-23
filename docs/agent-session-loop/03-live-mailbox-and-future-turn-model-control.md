@@ -41,7 +41,7 @@ pause. It adds only these files below the canonical per-plan state directory:
   leaves the file in place to expire naturally.
 - `mailbox-supervision-<supervision-id>.json` is one small resumable cursor per
   supervising launch, written only by `asl outbox supervise`. It holds that
-  launch's `next_since`, never regresses, restarts at 0 whenever it is
+  launch's `next_since` and the last hang it reported, never regresses, restarts at 0 whenever it is
   unreadable or belongs to another launch, and is pruned after seven days
   without an update. Losing it costs a replay, never correctness.
 
@@ -60,7 +60,9 @@ made one SIGTERM-only attempt against identity-verified deepest leaves of a
 `result_received_process_alive` tree; automatically recovered attempts clear
 the hang and continue the run, while `worker_hung` carries the unresolved
 attempt under `result.hang.hang_suspected.recovery` and authorizes no stronger
-signal. A reader that needs to know whether work is
+signal. Only a helper launched without `--detach`, or with `--no-mailbox`,
+stops that way; a detached one keeps supervising and leaves the report to
+`asl outbox supervise`. A reader that needs to know whether work is
 still running asks `asl status <plan-dir> --json`; the record answers only
 whether this supervision is over. Beyond the common `id`, `kind`, `created_at`,
 and `version` fields it carries a required non-empty `text` holding the helper's
@@ -385,7 +387,9 @@ The eight mailbox commands share normal plan-reference, `--state-dir`, and
   never reach stdout, so the cursor still advances past them. Text output is
   exactly one token, always with exit code 0: `IDLE` when the deadline passed
   with nothing actionable, `ACTION questions=<n>` with the framed open
-  questions, `DONE outcome=<outcome> seq=<n>` with this launch's own
+  questions, `ACTION hang=<session>` when the live turn looks stuck (reported
+  once per hang, then every 30 minutes while it lasts, with the worker's latest
+  notice beside it and the same facts under `hang` in `--json`), `DONE outcome=<outcome> seq=<n>` with this launch's own
   terminal record framed below it, or `LOST reason=<reason>` when this launch's
   supervising helper is gone. `LOST` is decided by probing the `(pid, process
   birth time)` identity the Autopilot helper records before starting its child:

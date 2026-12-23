@@ -170,6 +170,21 @@ def read_supervision_first_seen_at(
     return first_seen_at
 
 
+def read_supervision_hang_reported(
+    plan_dir: str | Path,
+    supervision_id: str,
+    *,
+    state_dir: str | Path | None = None,
+) -> tuple[str, datetime] | None:
+    """Return the hang episode this launch last reported, and when."""
+    payload = _read_supervision_cursor_payload(plan_dir, supervision_id, state_dir)
+    reported = payload.get("hang_reported") if payload is not None else None
+    if not isinstance(reported, dict) or not isinstance(reported.get("episode"), str):
+        return None
+    reported_at = _parse_timestamp(reported.get("at"))
+    return None if reported_at is None else (reported["episode"], reported_at)
+
+
 def write_supervision_cursor(
     plan_dir: str | Path,
     supervision_id: str,
@@ -177,13 +192,15 @@ def write_supervision_cursor(
     *,
     state_dir: str | Path | None = None,
     first_seen_at: datetime | None = None,
+    hang_reported: tuple[str, datetime] | None = None,
 ) -> None:
     """Persist a never-regressing cursor for one supervising launch.
 
     ``first_seen_at`` is merged the way ``next_since`` is, but toward the
     earliest value: this file is rebuilt from scratch on every write, so an
     anchor that is not carried forward is an anchor that silently resets and
-    postpones every grace window that depends on it.
+    postpones every grace window that depends on it. ``hang_reported`` is
+    carried forward for the same reason: losing it would repeat the report.
 
     A failed write is swallowed: the worst outcome is one replayed batch.
     """
@@ -221,6 +238,13 @@ def write_supervision_cursor(
                 payload["first_seen_at"] = earliest_first_seen_at.isoformat(
                     timespec="microseconds"
                 )
+            if hang_reported is not None:
+                payload["hang_reported"] = {
+                    "episode": hang_reported[0],
+                    "at": hang_reported[1].isoformat(timespec="microseconds"),
+                }
+            elif stored is not None and "hang_reported" in stored:
+                payload["hang_reported"] = stored["hang_reported"]
             # 0o600 like the mailbox and lease: every mailbox state file is private.
             durability.replace_bytes(
                 cursor_path,

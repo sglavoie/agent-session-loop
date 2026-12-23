@@ -266,13 +266,15 @@ def run_autopilot(
                 "command": parsed,
             }
 
-    # Both optional supervision knobs are passed only when in play, so a
-    # supervisor seam that predates either keyword still resolves.
+    # The optional supervision knobs are passed only when in play, so a
+    # supervisor seam that predates any of them still resolves.
     supervisor_kwargs: dict[str, Any] = {}
     if reply_text is not None:
         supervisor_kwargs["reply_text"] = reply_text
     if getattr(args, "wait_quota_reset", False):
         supervisor_kwargs["wait_quota_reset"] = True
+    if not getattr(args, "exit_on_hang", True):
+        supervisor_kwargs["exit_on_hang"] = False
     result = supervisor(parsed, **supervisor_kwargs)
 
     if not isinstance(result, dict):

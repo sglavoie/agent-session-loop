@@ -1,7 +1,8 @@
 # ASL Autopilot: quota resets and hung workers
 
 On-demand reference for the `asl` skill (`../SKILL.md`): sleeping through a
-provider quota reset, and handling a `reason: worker_hung` stop.
+provider quota reset, and handling `ACTION hang=<session>` or a
+`reason: worker_hung` stop.
 
 ## Optional: sleep through a quota reset
 
@@ -30,7 +31,27 @@ guard keeps today's `user_required` stop and names the guard under
 `quota_wait.skipped`, so a run that could have waited always says why it did
 not.
 
+## ACTION hang=<session>
+
+A helper launched with `--detach` keeps supervising through a suspected hang,
+and `asl outbox supervise` reports the suspicion instead. Most of these turns
+are only waiting on a long command and finish by themselves, so nothing has
+stopped: the run, the helper and the loop all go on.
+
+1. Tell the user in one or two sentences: the session, how long it has printed
+   nothing, and what the worker's latest notice says it is waiting for.
+2. Reissue the identical supervise command. Each hang is reported once, then
+   again every 30 minutes while it lasts.
+3. If the user wants it ended, follow the numbered steps under
+   `reason: worker_hung` below, reading the evidence from
+   `active_turn.hang_suspected` in `asl status <plan-dir> --json`. The helper is
+   still attached, so skip the last step.
+
 ## reason: worker_hung
+
+This stop is for a helper launched without `--detach`, or with `--no-mailbox`,
+where nothing else would report the hang.
+
 
 Two hard hang bars sit above the soft `WARN possibly stalled` line: the
 runner's `result_received_process_alive` suspicion observed on consecutive

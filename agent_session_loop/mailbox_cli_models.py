@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Any
 
 from . import (
     mailbox_models,
@@ -36,6 +37,7 @@ class OutboxWaitResult:
     lease_supervision: LeaseSupervision
     mailbox_view: mailbox_snapshot.MailboxView | None = None
     lost_reason: str | None = None
+    hang: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True)

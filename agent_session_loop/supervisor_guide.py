@@ -64,6 +64,7 @@ HANDSHAKE_KEYS: tuple[str, ...] = (
 SUPERVISE_TOKENS: tuple[str, ...] = (
     "IDLE",
     "ACTION questions=<n>",
+    "ACTION hang=<session>",
     "DONE outcome=<outcome> seq=<n>",
     "LOST reason=<reason>",
 )
@@ -143,7 +144,8 @@ def _operations_payload() -> list[dict[str, str]]:
             "name": "supervise",
             "description": (
                 f"Long-poll the mailbox and print one of {tokens}. Reissue the "
-                "identical command after IDLE; DONE and LOST both end the loop."
+                "identical command after IDLE, and after telling the user about "
+                "a hang; DONE and LOST both end the loop."
             ),
             "command": (
                 f"asl outbox supervise {PLAN_DIR} --supervision-id {SUPERVISION_ID}"

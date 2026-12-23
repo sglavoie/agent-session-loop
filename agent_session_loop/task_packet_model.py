@@ -48,6 +48,7 @@ class SessionTaskPacket:
     workspace: workspaces.ResolvedWorkspace | None = None
     session_scope: plans_session_scope.SessionScope | None = None
     session_kind: str = plans_payloads.SESSION_KIND_IMPLEMENTATION
+    external_write_roots: tuple[str, ...] = ()
 
     @property
     def has_correction_context(self) -> bool:

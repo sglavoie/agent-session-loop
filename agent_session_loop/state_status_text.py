@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from . import workspaces
+from . import mailbox_vocabulary, workspaces
 from .formatting import (
     count_noun,
     format_duration_seconds,
@@ -264,9 +264,20 @@ def _print_text_status(payload: dict[str, Any]) -> None:
                 # projection is in `--json`, and the line an operator wants at
                 # a glance is what became of the thing they just said.
                 entry = latest_guidance[-1]
+                turn = payload.get("active_turn")
+                # How long the worker has been inside that command is what says
+                # whether waiting for the delivery is reasonable.
+                quiet = (
+                    "; worker quiet for "
+                    f"{format_duration_seconds(turn.get('idle_seconds'))}"
+                    if isinstance(turn, dict)
+                    and entry.get("state")
+                    not in mailbox_vocabulary.GUIDANCE_DELIVERED_STATES
+                    else ""
+                )
                 print(
                     f"Latest guidance: {entry.get('id')} (seq {entry.get('seq')}) "
-                    f"{_guidance_state_summary(entry)}"
+                    f"{_guidance_state_summary(entry)}{quiet}"
                 )
         elif mailbox_status.get("lease_present"):
             print("Mailbox: inactive (supervisor lease is not fresh)")

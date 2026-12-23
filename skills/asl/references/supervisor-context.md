@@ -47,7 +47,7 @@ Launch the helper directly
   <skill-dir> is the installed asl skill directory, the one holding its SKILL.md. Mint one fresh supervision id per launch. The detached helper's verdict is the result.json at the handshake's result_path, never the launching turn's stdout.
 
 Supervise and answer
-  supervise: Long-poll the mailbox and print one of IDLE, ACTION questions=<n>, DONE outcome=<outcome> seq=<n>, LOST reason=<reason>. Reissue the identical command after IDLE; DONE and LOST both end the loop.
+  supervise: Long-poll the mailbox and print one of IDLE, ACTION questions=<n>, ACTION hang=<session>, DONE outcome=<outcome> seq=<n>, LOST reason=<reason>. Reissue the identical command after IDLE, and after telling the user about a hang; DONE and LOST both end the loop.
     asl outbox supervise PLAN_DIR --supervision-id SUPERVISION_ID
   reply: Answer an open worker question with a factual reply and confirm the worker consumed it.
     asl inbox reply PLAN_DIR --to QUESTION_ID --text REPLY_TEXT --wait-consumed --wait-timeout 300 --json

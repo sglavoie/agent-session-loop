@@ -130,6 +130,27 @@ class JsonStatusAndDryRunCliTests(JsonCliHelpers, unittest.TestCase):
                 payload["next_command"]["message"],
             )
 
+            # Every session is complete here too, but the final review ran out
+            # of repairs, so there is still something to run.
+            blocked = state_status._next_command(
+                plans_snapshot.inspect_plan(plan_dir),
+                {
+                    "blocker": "repair-group-exhausted",
+                    "max_repair_group_attempts": 2,
+                    "repair_group_attempts": {"a": 2},
+                    "repair_groups": [{"repair_group": "a", "finding_ids": ["A-01"]}],
+                    "selected_cap": 4,
+                    "minimum_required_cap": 3,
+                },
+            )
+            self.assertNotIn("nothing left to run", blocked["message"])
+            self.assertIn("1 review finding still open (A-01)", blocked["message"])
+            self.assertIn(
+                f"`asl run {payload['plan_dir']} --resume "
+                "--max-repair-group-attempts 3`",
+                blocked["message"],
+            )
+
     def test_dry_run_json_no_unsafe_bypass_uses_harness_default_argv(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             tmp_dir = Path(tmp)

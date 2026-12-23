@@ -333,10 +333,10 @@ def _add_outbox_commands(
         help=("Wait on a resumable per-launch cursor and print one supervision token."),
         description=(
             "Wait on a resumable per-launch cursor and print one supervision "
-            "token: IDLE, ACTION questions=<n>, DONE outcome=<outcome> seq=<n>, "
-            "or LOST reason=<reason>. Every token exits 0; only a command "
-            "error exits nonzero, with a reason. Reissue the identical command "
-            "after IDLE; stop on DONE or LOST."
+            "token: IDLE, ACTION questions=<n>, ACTION hang=<session>, "
+            "DONE outcome=<outcome> seq=<n>, or LOST reason=<reason>. Every token "
+            "exits 0; only a command error exits nonzero, with a reason. Reissue "
+            "the identical command after IDLE; stop on DONE or LOST."
         ),
     )
     _add_plan_reference_args(outbox_supervise_parser)

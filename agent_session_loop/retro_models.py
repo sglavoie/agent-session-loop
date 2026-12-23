@@ -103,8 +103,10 @@ _PAUSE_ADVICE: dict[str, str] = {
         "PLAN_DIR`) for plans that reach more than one repository."
     ),
     "required-checks-incomplete": (
-        "Give every review-required check a Verify recipe the run can finish "
-        "inside its timeout."
+        "Read the last review first (`asl review-verdict PLAN`): repairs may "
+        "have run out with a finding still open. Otherwise give every "
+        "review-required check a Verify recipe the run can finish inside its "
+        "timeout."
     ),
     "no-status-change": (
         "Workers ended turns without updating the session status: keep each "

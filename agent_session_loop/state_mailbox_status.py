@@ -67,6 +67,38 @@ def _guidance_delivery_projection(view: Any) -> list[dict[str, Any]]:
     return entries
 
 
+def latest_notice(
+    view: Any, *, run_id: Any = None, session_id: Any = None
+) -> dict[str, Any] | None:
+    """The worker's most recent notice, as a bounded one-line preview.
+
+    Unlike guidance, a notice is written for whoever is watching the run, and
+    is often the only record of what a long silent turn is waiting for. Naming
+    a run and session limits the search to notices about that turn.
+    """
+    if view is None:
+        return None
+    from . import (
+        mailbox_vocabulary,
+        plan_summary_helpers,
+    )
+
+    for message in reversed(view.messages):
+        if message.kind == mailbox_vocabulary.KIND_NOTICE and (
+            run_id is None
+            or (message.run_id == run_id and message.session_id == session_id)
+        ):
+            return {
+                "id": message.id,
+                "seq": message.seq,
+                "created_at": message.created_at,
+                "run_id": message.run_id,
+                "session_id": message.session_id,
+                "preview": plan_summary_helpers._truncate_preview(message.text or ""),
+            }
+    return None
+
+
 def _guidance_state_summary(entry: Mapping[str, Any]) -> str:
     """Render one projection entry the way the mailbox vocabulary defines it."""
     from . import (
@@ -121,6 +153,7 @@ def _mailbox_status_payload(
         "open_questions": 0,
         "resolutions": 0,
         "notices": 0,
+        "latest_notice": None,
         "supervision_ends": 0,
         "rejected_records": 0,
         "error": None,
@@ -170,6 +203,7 @@ def _mailbox_status_payload(
                 "open_questions": len(view.open_questions(active_run_id)),
                 "resolutions": counts.resolutions,
                 "notices": counts.notices,
+                "latest_notice": latest_notice(view),
                 "supervision_ends": counts.supervision_ends,
                 "rejected_records": counts.rejected,
             }

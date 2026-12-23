@@ -3,17 +3,19 @@
 from __future__ import annotations
 
 import argparse
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
 from . import (
     cli_common,
+    hang_report,
     mailbox_cli_constants,
     mailbox_constants,
     mailbox_models,
     mailbox_rendering,
 )
+from .formatting import format_duration_seconds
 
 
 def message_payload(message: mailbox_models.MailboxMessage) -> dict[str, Any]:
@@ -406,6 +408,33 @@ def outbox_lost_text_lines(
             )
         )
     lines.append(f"Next step: read `asl status {plan_dir} --json`.")
+    return lines
+
+
+def outbox_hang_text_lines(
+    plan_dir: str | Path,
+    hang: Mapping[str, Any],
+    notice: Mapping[str, Any] | None,
+) -> list[str]:
+    """Render a possible hang with what decides whether it is a real one.
+
+    Most of these turn out to be a worker waiting on a long command, so the
+    worker's own latest notice is shown beside the evidence.
+    """
+    lines = [
+        f"Session {hang['session_id']} (turn {hang['turn_index']}) may be hung: "
+        f"{hang_report.hang_cause(hang['reason'])}. No output for "
+        f"{format_duration_seconds(hang['idle_seconds'])}."
+    ]
+    if notice is not None:
+        lines.append(
+            f"Worker's latest notice ({notice['created_at']}): {notice['preview']}"
+        )
+    lines.append(
+        "The run is still going and still supervised: reissue the identical "
+        "command. Send no signal without the user's approval."
+    )
+    lines.append(f"Next step: read `asl status {plan_dir}`.")
     return lines
 
 

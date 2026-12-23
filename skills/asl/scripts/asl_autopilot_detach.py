@@ -147,9 +147,10 @@ def _launch_detached_supervision(
     The grandchild runs the same supervision path this process would have run
     inline — liveness record, ``_termination_handlers``, ``supervision-end``
     emitter and all — so nothing about the run's evidence depends on how it was
-    launched. Only two things are forced: output is JSON, because the result
-    lands in a file named ``result.json``, and the reply text is handed over in
-    memory, because the grandchild's stdin is ``/dev/null``.
+    launched. Three things are forced: output is JSON, because the result
+    lands in a file named ``result.json``; the reply text is handed over in
+    memory, because the grandchild's stdin is ``/dev/null``; and a suspected
+    hang does not end supervision, unless ``--no-mailbox`` is in play.
     """
     log_dir = _supervision_log_dir(args, parsed, supervision_id)
     result_path = log_dir / DETACH_RESULT_FILE_NAME
@@ -158,6 +159,9 @@ def _launch_detached_supervision(
     child_args = argparse.Namespace(**vars(args))
     child_args.detach = False
     child_args.json = True
+    # Its agent polls `asl outbox supervise`, which reports a suspected hang, so
+    # leaving on one would only end the watch over a turn that usually recovers.
+    child_args.exit_on_hang = bool(parsed.get("no_mailbox"))
     child_kwargs: dict[str, Any] = {}
     if reply_text is not None:
         child_kwargs["stdin"] = io.StringIO(reply_text)

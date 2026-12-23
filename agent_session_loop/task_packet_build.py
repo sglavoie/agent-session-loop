@@ -43,6 +43,7 @@ def build_task_packet(
     session_scope: plans_session_scope.SessionScope | None = None,
     session_kind: str = plans_payloads.SESSION_KIND_IMPLEMENTATION,
     corrections: redirect_ack_carry.CarriedCorrections | None = None,
+    external_write_roots: Sequence[str] = (),
 ) -> SessionTaskPacket:
     """Build the compact autonomous-worker packet for one selected session.
 
@@ -71,6 +72,8 @@ def build_task_packet(
       attempt resumes with. Unlike a reply or a resolution it is not mutually
       exclusive with either: an operator may correct a turn that was itself
       resuming from a pause.
+    - ``external_write_roots`` names the ``--external-write-root`` directories
+      an implementation worker may also write to.
 
     The returned :class:`SessionTaskPacket` carries structured data and a
     :meth:`~SessionTaskPacket.render` method producing the prompt string.
@@ -189,4 +192,5 @@ def build_task_packet(
         workspace=workspace,
         session_scope=session_scope,
         session_kind=session_kind,
+        external_write_roots=tuple(external_write_roots),
     )

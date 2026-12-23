@@ -136,6 +136,36 @@ class TerminalRequiredCheckTests(unittest.TestCase):
         self.assertIn("all-clear review", blocker.message)
         self.assertEqual(len(blocker.details["deferred_unresolved"]), 1)
 
+    def test_a_blocker_leads_with_the_finding_that_repairs_could_not_close(
+        self,
+    ) -> None:
+        # The deferred check alone reads as a test problem; what stopped the run
+        # is a review finding whose repair budget ran out.
+        self._defer("1", "broad:tests")
+        blocker = verification_transitions.terminal_blocker(
+            {
+                "reason": "review-findings-unresolved",
+                "turns": [],
+                "review_resume": {
+                    "blocker": "repair-group-exhausted",
+                    "max_repair_group_attempts": 2,
+                    "repair_group_attempts": {"scope": 2},
+                    "repair_groups": [
+                        {"repair_group": "scope", "finding_ids": ["SCOPE-01"]}
+                    ],
+                },
+            },
+            self.event_path,
+        )
+        assert blocker is not None
+        self.assertTrue(
+            blocker.message.startswith(
+                '1 review finding still open (SCOPE-01): repair group "scope" '
+                "has used its 2 attempts. Required verification remains open."
+            ),
+            blocker.message,
+        )
+
     def test_a_non_utf8_or_deeply_nested_line_spoils_only_itself(self) -> None:
         self._defer("1", "broad:tests")
         with self.event_path.open("ab") as handle:

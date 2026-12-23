@@ -51,6 +51,8 @@ from .review_continuation_guidance import (  # noqa: F401
     _repair_scope_widenings,
     _resume,
     _unresolved_materialization_blocker,
+    exhausted_review_command,
+    exhausted_review_summary,
     review_resume_guidance,
 )
 from .review_continuation_models import (  # noqa: F401

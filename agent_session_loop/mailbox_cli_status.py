@@ -11,13 +11,20 @@ from typing import Any
 
 from . import (
     cli_common,
+    events,
+    hang_report,
     intervention,
     mailbox_cli_args,
     mailbox_cli_constants,
     mailbox_cli_output,
+    mailbox_cursors,
     mailbox_models,
     mailbox_vocabulary,
     plans_snapshot,
+    state,
+    state_abandonment,
+    state_locks,
+    state_payloads,
     state_status,
     supervision_liveness,
 )
@@ -121,6 +128,44 @@ def supervision_liveness_probe(
         if _run_evidence_is_live(supervision_run_evidence(plan_dir, state_dir)):
             return None
         return mailbox_cli_constants.SUPERVISE_LOST_HELPER_NEVER_STARTED
+
+    return probe
+
+
+def supervision_hang_probe(
+    plan_dir: str | Path,
+    state_dir: str | Path | None,
+    supervision_id: str,
+) -> Callable[[], dict[str, Any] | None]:
+    """Build the check that reports a possible hang once, then now and then."""
+    state_path = state.plan_state_dir(plan_dir, state_dir) / events.STATE_FILE_NAME
+
+    def probe() -> dict[str, Any] | None:
+        lock_info = state_locks._read_lock_path(
+            state_locks.lock_path_for_plan(plan_dir, state_dir),
+            Path(plan_dir),
+            reclaim=False,
+        )
+        runner_state = state_payloads._runner_state_payload(
+            state_path, lock_info=lock_info
+        )
+        # A runner that died leaves its last turn behind, frozen and idle.
+        if state_abandonment._live_run_id(runner_state, lock_info) is None:
+            return None
+        now = datetime.now(UTC)
+        hang = hang_report.reportable_hang(runner_state.get("active_turn"), now=now)
+        if hang is None:
+            return None
+        reported = mailbox_cursors.read_supervision_hang_reported(
+            plan_dir, supervision_id, state_dir=state_dir
+        )
+        if (
+            reported is not None
+            and reported[0] == hang["episode"]
+            and (now - reported[1]).total_seconds() < hang_report.REPEAT_REPORT_SECONDS
+        ):
+            return None
+        return hang
 
     return probe
 
