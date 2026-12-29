@@ -63,7 +63,7 @@ class RepairChildWriteScopeRegenerationTests(unittest.TestCase):
         repair_group: str,
         repo: str,
         *,
-        evidence_repos: tuple[str, ...],
+        target_aliases: tuple[str, ...],
     ) -> dict[str, Any]:
         return _structured_review_finding(
             finding_id=finding_id,
@@ -71,15 +71,16 @@ class RepairChildWriteScopeRegenerationTests(unittest.TestCase):
             repo=repo,
             evidence=[
                 {"path": f"{alias}:pkg/{finding_id}.py", "symbol": "target"}
-                for alias in evidence_repos
+                for alias in target_aliases
             ],
             verification_checks=[
                 {
                     "type": "command",
-                    "name": f"verify-{finding_id}",
-                    "repo": repo,
+                    "name": f"verify-{finding_id}-{alias}",
+                    "repo": alias,
                     "argv": ["python3", "-c", "pass"],
                 }
+                for alias in target_aliases
             ],
         )
 
@@ -163,7 +164,7 @@ class RepairChildWriteScopeRegenerationTests(unittest.TestCase):
         )
 
     def _narrow(self, child: Path) -> str:
-        """Persist the scope a child materialized before the evidence widened."""
+        """Persist the scope a child materialized before the targets widened."""
         materialized = child.read_text(encoding="utf-8")
         self.assertIn("**Writes repositories**: SVC, OAK", materialized)
         child.write_text(
@@ -182,7 +183,7 @@ class RepairChildWriteScopeRegenerationTests(unittest.TestCase):
                     "F1",
                     "manifest-contract",
                     "OAK",
-                    evidence_repos=("OAK", "SVC"),
+                    target_aliases=("OAK", "SVC"),
                 )
             ]
         )
@@ -209,7 +210,7 @@ class RepairChildWriteScopeRegenerationTests(unittest.TestCase):
 
     def test_child_wider_than_its_findings_is_never_narrowed(self) -> None:
         child = self._materialize_child(
-            [self._finding("F1", "svc-only", "SVC", evidence_repos=("SVC",))]
+            [self._finding("F1", "svc-only", "SVC", target_aliases=("SVC",))]
         )
         materialized = child.read_text(encoding="utf-8")
         self.assertIn("**Writes repositories**: SVC", materialized)
@@ -229,7 +230,7 @@ class RepairChildWriteScopeRegenerationTests(unittest.TestCase):
                     "F1",
                     "manifest-contract",
                     "OAK",
-                    evidence_repos=("OAK", "SVC"),
+                    target_aliases=("OAK", "SVC"),
                 )
             ]
         )
@@ -253,7 +254,7 @@ class RepairChildWriteScopeRegenerationTests(unittest.TestCase):
             "F1",
             "manifest-contract",
             "OAK",
-            evidence_repos=("OAK", "SVC"),
+            target_aliases=("OAK", "SVC"),
         )
         child = self._materialize_child([finding])
         self._narrow(child)

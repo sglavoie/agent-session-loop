@@ -87,6 +87,7 @@ def _repair_commit_preflight(
     provenance_drifted: list[str] = []
     provenance_errors: list[str] = []
     for alias, repository_path, root in selected:
+        checkout = {"alias": alias or ".", "resolved_root": str(root)}
         worktree = review_guard_git._run_git(
             root, ["rev-parse", "--is-inside-work-tree"]
         )
@@ -96,6 +97,7 @@ def _repair_commit_preflight(
                 f": {detail}" if detail else ""
             )
             details["error"] = message
+            details["refused_repository"] = checkout
             raise RepairCommitPreflightError(message, details)
         status = review_guard_git._run_git(
             root, ["status", "--porcelain", "-z", "--untracked-files=all"]
@@ -106,6 +108,7 @@ def _repair_commit_preflight(
             if detail:
                 message += f": {detail}"
             details["error"] = message
+            details["refused_repository"] = checkout
             raise RepairCommitPreflightError(message, details)
         dirty_paths = review_guard_git._porcelain_dirty_paths(status.stdout)
         qualified_paths = [

@@ -43,11 +43,17 @@ pause requires inspection. Codex's missing code-mode host is recorded as harness
 The audit evidence index includes each readable turn result, earlier runs'
 deferred verification evidence and digest-checked review files saved under
 `review-<cycle>/` in the run directory. Large guard snapshots are represented
-by digests. A refused move in one linked worktree retains its observing
+by digests. Under size pressure the collector compacts repeated checks,
+snapshots and commit details before dropping turn launches and outcomes.
+It preserves relative command paths and replaces inline Python, shell and
+Node programs with their size and digest. A refused move in one linked worktree retains its observing
 aliases and unknown writer without adding a session commit. A user interrupt
 with a matching exit classification no longer counts as a process leak.
 
 A structured findings verdict goes through repair planning before acceptance.
+Generated children can read repositories cited only as evidence. The
+findings' primary repositories and verification checks determine write
+scope. Repair preflight reports which writable checkouts blocked the turn.
 A resumed run rechecks the current group and cycle budgets before reopening
 repairs. Reopened readiness decisions accumulate in `readiness_gate_history`.
 A rejected completion keeps its provisional snapshot in `execution_after`

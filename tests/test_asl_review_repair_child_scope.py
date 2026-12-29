@@ -316,7 +316,7 @@ class ReviewRepairChildScopeTests(MaterializationFixtures, unittest.TestCase):
             plans_session_scope.SessionScope(("SVC", "OAK"), ("SVC",)), child_scope
         )
 
-    def test_registered_group_writes_union_evidence_and_check_repositories(
+    def test_registered_group_writes_finding_and_check_repositories(
         self,
     ) -> None:
         # Shape of F002 in run 20260820T182939015261Z-25011: attributed to a
@@ -337,12 +337,12 @@ class ReviewRepairChildScopeTests(MaterializationFixtures, unittest.TestCase):
         widened, narrow = repair_plan.repair_groups
         self.assertEqual(("SVC", "OAK"), widened.write_repositories)
         self.assertEqual(
-            {"SVC": "evidence", "OAK": "repo"},
+            {"SVC": "check", "OAK": "repo"},
             widened.write_repository_sources,
         )
         self.assertIn("**Writes repositories**: SVC, OAK", widened.rendered_text)
         self.assertIn(
-            "- Write scope: `SVC` (from finding evidence paths), "
+            "- Write scope: `SVC` (from finding verification checks), "
             "`OAK` (from finding `repo`).",
             widened.rendered_text,
         )
@@ -363,6 +363,21 @@ class ReviewRepairChildScopeTests(MaterializationFixtures, unittest.TestCase):
             plans_session_scope.parse_session_scope(
                 result.children[0].path.read_text(encoding="utf-8"), registry.aliases
             ),
+        )
+
+    def test_evidence_only_repository_stays_read_only(self) -> None:
+        finding = self._cross_repo_finding(
+            "F1", "shared", "OAK", evidence_repos=("OAK", "SVC"), check_repos=("OAK",)
+        )
+        self._register_plan([finding])
+        result = self._materialize()
+        self.assertTrue(result.ok, result.error)
+        (child,) = result.children
+        self.assertEqual(("SVC", "OAK"), child.read_repositories)
+        self.assertEqual(("OAK",), child.write_repositories)
+        self.assertIn(
+            "`SVC:pkg/F1.py` — `target` — read-only reference (do not edit)",
+            child.path.read_text(),
         )
 
     def test_registered_group_write_scope_records_check_only_attribution(

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import shutil
 import tempfile
 import unittest
@@ -94,6 +95,62 @@ class EvidenceBundleTests(evidence_support.EvidenceBundleFixture):
                 if record["name"] == events.RUN_FINISHED_EVENT
             ]
             self.assertEqual(1, len(terminal))
+
+    def test_repeated_checks_leave_room_for_each_turn_and_its_events(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            history = self._history(Path(tmp), event_count=0)
+            _, _, state_dir, run_dir = history
+            log = state_dir / events.EVENTS_FILE_NAME
+            start, end = log.read_text().splitlines()
+            rows = [start]
+            for index in range(1, 9):
+                turn = run_dir / f"turn-{index:04d}-01"
+                turn.mkdir(exist_ok=True)
+                identity = {"run_id": RUN_ID, "turn_index": index, "session_id": "01"}
+                result = {
+                    **identity,
+                    "status_result": "complete",
+                    "after": {"plan_hash": str(index), "sessions": ["x" * 400] * 25},
+                    "workspace_write_guard": {"passed": True, "violations": []},
+                    "verification": {
+                        "passed": True,
+                        "checks": [
+                            {"name": "gate", "status": "pass", "detail": "./gradlew"}
+                        ],
+                    },
+                }
+                (turn / "result.json").write_text(json.dumps(result))
+                for name, fields in (
+                    ("turn_started", {"prompt": "repair"}),
+                    (events.TURN_EXECUTION_FINISHED_EVENT, {"returncode": 0}),
+                    (events.VERIFICATION_FINISHED_EVENT, {"passed": True}),
+                    (events.TURN_FINISHED_EVENT, result),
+                ):
+                    rows.append(
+                        json.dumps({"name": name, "payload": {**identity, **fields}})
+                    )
+            log.write_text("\n".join([*rows, end]) + "\n")
+            bundle = self._collect(*history, max_bytes=48 * 1024)
+            self.assertLessEqual(len(bundle.to_bytes()), 48 * 1024)
+            self.assertEqual(8, len(bundle.payload["turns"]))
+            records = bundle.payload["events"]["records"][1:-1]
+            self.assertEqual(32, len(records))
+            sessions = bundle.payload["verification"]["sessions"]
+            self.assertEqual(8, len(sessions))
+            for index, session in enumerate(sessions):
+                launch, exit_event, verified, finished = records[
+                    index * 4 : index * 4 + 4
+                ]
+                self.assertEqual("repair", launch["payload"]["prompt"])
+                self.assertEqual(0, exit_event["payload"]["returncode"])
+                self.assertTrue(verified["payload"]["passed"])
+                self.assertEqual(
+                    str(index + 1), finished["payload"]["after"]["plan_hash"]
+                )
+                self.assertTrue(finished["payload"]["workspace_write_guard"]["passed"])
+                self.assertEqual(
+                    "./gradlew", session["verification"]["checks"][0]["detail"]
+                )
 
     def test_shedding_keeps_the_terminal_record_before_heartbeats(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

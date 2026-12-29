@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import json
 import re
+import shlex
 from collections.abc import Iterable, Mapping, Sequence
+from contextlib import suppress
 from pathlib import Path
 from typing import Any, cast
 
@@ -45,8 +47,20 @@ from .supervisor_audit_evidence_redaction import (
     _redact_secrets,
 )
 
-_EMBEDDED_PATH = re.compile(r"""(?<![\w/])/(?!/)[^\s"'<>|,;:()\[\]{}]+""")
-_INLINE_PYTHON = re.compile(r"\bpython(?:\d+(?:\.\d+)*)?\s+-c\s+")
+_EMBEDDED_PATH = re.compile(
+    r"""(?P<template>/<[\w-]+>/)|(?<![\w/.])/(?!/)[^\s"'`<>|,;:()\[\]{}]+(?<![.!?])"""
+)
+_PROGRAM_FLAGS = (
+    (r"python(?:\d+(?:\.\d+)*)?", r"-[a-zA-Z]*c"),
+    (r"(?:ba|da|z|k)?sh", r"-[a-zA-Z]*c"),
+    (r"node(?:js)?", r"(?:-e|--eval|-p|--print)"),
+)
+_INLINE_PROGRAM = re.compile(
+    "|".join(
+        rf"\b{executable}\s+(?:-(?![WX]\s)\S+\s+|-[WX]\s+\S+\s+)*?{flag}\s+"
+        for executable, flag in _PROGRAM_FLAGS
+    )
+)
 
 
 class _Collector:
@@ -141,13 +155,14 @@ class _Collector:
                 items = _redact_argv(items)
                 for index, arg in enumerate(items[:-1]):
                     if (
-                        arg == "-c"
+                        isinstance(arg, str)
+                        and arg.startswith("-")
                         and isinstance(items[index + 1], str)
                         and any(
                             isinstance(word, str)
-                            and re.fullmatch(
-                                r"python(?:\d+(?:\.\d+)*)?", Path(word).name
-                            )
+                            and re.fullmatch(executable, Path(word).name)
+                            for executable, flag in _PROGRAM_FLAGS
+                            if re.fullmatch(flag, arg)
                             for word in items[:index]
                         )
                     ):
@@ -183,7 +198,11 @@ class _Collector:
                 if _is_reply_origin(text, key=key, parent=parent):
                     return text
                 return _redact_origin(text)
-        if text.startswith("/") and "\n" not in text:
+        if (
+            text.startswith("/")
+            and "\n" not in text
+            and not _INLINE_PROGRAM.search(text)
+        ):
             located = self._roots.locate(text)
             if located is not None:
                 return located
@@ -199,11 +218,17 @@ class _Collector:
         )
 
     def _redact_text(self, text: str) -> str:
-        program = _INLINE_PYTHON.search(text)
+        program = _INLINE_PROGRAM.search(text)
         if program:
-            text = text[: program.end()] + self._content_stub(text[program.end() :])
+            body = text[program.end() :]
+            # Verification uses shlex.join. A preview may lack a closing quote.
+            if body.startswith("'"):
+                with suppress(ValueError):
+                    body = shlex.split(body)[0]
+            text = text[: program.end()] + self._content_stub(body)
         return _EMBEDDED_PATH.sub(
-            lambda match: self._redact_path_key(match.group()), _redact_secrets(text)
+            lambda match: match["template"] or self._redact_path_key(match.group()),
+            _redact_secrets(text),
         )
 
     def _redact_path_keyed(
@@ -310,7 +335,9 @@ class _Collector:
         """Bound a string that is already in memory, keeping its full digest."""
         encoded = text.encode("utf-8")
         preview, truncated = artifacts.bounded_preview(
-            encoded, head_bytes=PREVIEW_HEAD_BYTES, tail_bytes=PREVIEW_TAIL_BYTES
+            self._redact_text(text).encode("utf-8"),
+            head_bytes=PREVIEW_HEAD_BYTES,
+            tail_bytes=PREVIEW_TAIL_BYTES,
         )
         record = {
             "available": True,
@@ -318,7 +345,7 @@ class _Collector:
             "byte_count": len(encoded),
             "sha256": artifacts.sha256_hex(encoded),
             "truncated": truncated,
-            "preview": self._redact_text(preview),
+            "preview": preview,
         }
         self._previews.append(record)
         return record

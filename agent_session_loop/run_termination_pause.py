@@ -154,6 +154,22 @@ def _runtime_reason_remediation(
             )
         refused = (details or {}).get("refused_repository")
         repositories = (details or {}).get("commit_repositories")
+        if details and details.get("repair_commit_mode") and repositories is None:
+            field = (
+                "dirty_repositories"
+                if details.get("dirty_repositories")
+                else "repositories"
+            )
+            repositories = details.get(field)
+            if refused:
+                field = "refused_repository"
+            message = (
+                "Commit preflight blocked the repair session. "
+                f"Inspect the pause message and details.{field} to identify the "
+                "affected checkout. Establish who owns any changes before "
+                "committing, stashing, or discarding work. Retry when the "
+                "writable repositories are ready."
+            )
         if isinstance(refused, Mapping) and isinstance(
             refused.get("resolved_root"), str
         ):

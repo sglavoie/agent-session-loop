@@ -56,7 +56,7 @@ class GeneratedRepairDispatchFixture(unittest.TestCase):
 
     def _finding(
         self,
-        evidence_aliases: tuple[str, ...],
+        target_aliases: tuple[str, ...],
         *,
         finding_id: str = "F1",
         repair_group: str = "manifest-contract",
@@ -68,15 +68,16 @@ class GeneratedRepairDispatchFixture(unittest.TestCase):
             repo=repo,
             evidence=[
                 {"path": f"{alias}:pkg/{finding_id}.py", "symbol": "target"}
-                for alias in evidence_aliases
+                for alias in target_aliases
             ],
             verification_checks=[
                 {
                     "type": "command",
-                    "name": f"verify-{finding_id}",
-                    "repo": repo,
+                    "name": f"verify-{finding_id}-{alias}",
+                    "repo": alias,
                     "argv": ["python3", "-c", "pass"],
                 }
+                for alias in target_aliases
             ],
         )
 

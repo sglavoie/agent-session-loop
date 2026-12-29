@@ -359,10 +359,10 @@ child per `repair_group` beneath the review session (`N.1`, `N.2`, ... via
 implementation harness, then appends the next top-level review session and
 rereviews. In a registered plan, every finding must name its repository. Each
 generated child reads the full ordered registry and writes only the aliases
-named by findings in that repair group; mixed-repository groups retain every
-such alias. The child completion contract preserves each check's `repo`, and
-same-name checks that disagree across aliases fail closed before any plan file
-is written. The ordinary workspace write guard enforces these generated scopes
+named by the group's finding and verification check `repo` fields.
+Repositories cited only in evidence stay read-only. The child completion
+contract preserves each check's `repo` and qualifies conflicting names
+across aliases. The ordinary workspace write guard enforces these generated scopes
 with the same pause and retained-change behavior as authored sessions.
 `--max-review-fix-cycles N` is an **absolute cross-run cap** on
 unique source-review materializations (default 4; `0` still runs the review but
@@ -385,7 +385,7 @@ gate that resolves every proposed check against the same
 the plan's registry cannot resolve is refused there, with the plan untouched,
 rather than authored and then rejected by preflight — which is what used to
 strand a pending child no run could select or clear. Planning itself refuses a
-third case, before either gate: a group whose evidence paths or verification
+third case, before either gate: a group whose done criteria or verification
 checks name a `session-<id>.md` or `session-<id>.expand.md` **inside this plan
 directory** other than the child's own is `malformed-review-repair`. A task
 packet makes exactly one session file writable and the plan artifact guard

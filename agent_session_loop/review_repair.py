@@ -28,7 +28,7 @@ Planning is read-only, and materialization is deterministic and atomic:
   diagnosis, or an uncovered correctness concern — never by habit — and a
   failure the supplied evidence already attributes to another repair group is
   that group's to fix unless the child observes something contradicting it.
-- A group whose evidence or verification checks point the child at a session
+- A group whose done criteria or verification checks point the child at a session
   artifact in this plan directory other than its own is refused outright: the
   plan artifact guard makes exactly one session file writable per turn, so such
   a child is launched against work it is forbidden to do (ASI-134).

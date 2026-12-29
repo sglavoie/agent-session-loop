@@ -223,8 +223,14 @@ def _render_child_body(
                 line = f"- `{evidence['path']}` — `{symbol}`"
             else:
                 line = f"- `{evidence['path']}`"
-            if artifact_pattern is not None and repair_scope._foreign_plan_artifacts_in(
-                artifact_pattern, child_id, str(evidence["path"])
+            if (
+                write_repository_sources
+                and evidence["path"].partition(":")[0] not in write_repository_sources
+            ) or (
+                artifact_pattern is not None
+                and repair_scope._foreign_plan_artifacts_in(
+                    artifact_pattern, child_id, str(evidence["path"])
+                )
             ):
                 line += " — read-only reference (do not edit)"
             lines.append(line)

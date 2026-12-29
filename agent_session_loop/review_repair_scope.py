@@ -51,17 +51,9 @@ def repair_group_write_repository_sources(
 ) -> dict[str, str]:
     """Return the aliases a repair group must write, mapped to their provenance.
 
-    A finding's work is not confined to its ``repo``. :func:`_render_child_body`
-    prints every ``evidence[].path`` to the child as its work list and
-    :func:`_merge_verification_checks` puts every ``verification_checks[].repo``
-    into the child's completion contract, so all three attribute writes. Deriving
-    the scope from ``repo`` alone hands the child a work list naming files it is
-    not authorized to write.
-
-    The union is bounded by the group's own findings and never by the registry,
-    so a group whose evidence and checks all name one alias still yields a
-    single-alias write scope. Aliases are keyed in registry order and each maps
-    to its strongest attribution (``repo`` over ``evidence`` over ``check``).
+    A finding's primary repository and its verification checks determine
+    write scope, in registry order. Evidence paths must resolve to registered
+    aliases, but citations alone authorize no edits (ASI-162).
     """
     sources: dict[str, str] = {}
     unknown: set[str] = set()
@@ -95,7 +87,8 @@ def repair_group_write_repository_sources(
                     f"repair group {group!r} has evidence path {path!r} that is "
                     f"not a qualified Alias:path reference: {error}"
                 ) from error
-            attribute(qualified.alias, repair_models.WRITE_REPOSITORY_SOURCE_EVIDENCE)
+            if qualified.alias not in repository_registry.aliases:
+                unknown.add(qualified.alias)
         for check in finding["verification_checks"]:
             check_repository = check.get("repo")
             if not isinstance(check_repository, str) or not check_repository:

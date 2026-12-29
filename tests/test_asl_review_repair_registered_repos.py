@@ -279,7 +279,7 @@ class ReviewRepairRegisteredRepositoryTests(MaterializationFixtures, unittest.Te
                     "manifest-contract",
                     "OAK",
                     evidence_repos=("OAK", "SVC"),
-                    check_repos=("OAK",),
+                    check_repos=("OAK", "SVC"),
                 )
             ]
         )
@@ -323,7 +323,7 @@ class ReviewRepairRegisteredRepositoryTests(MaterializationFixtures, unittest.Te
                 "durable_write_repositories": ["OAK"],
                 "required_write_repositories": ["SVC", "OAK"],
                 "missing_write_repositories": ["SVC"],
-                "write_repository_sources": {"SVC": "evidence", "OAK": "repo"},
+                "write_repository_sources": {"SVC": "check", "OAK": "repo"},
             },
             dict(gap),
         )

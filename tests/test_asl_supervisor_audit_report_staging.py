@@ -5,6 +5,7 @@ Split from tests/test_asl_supervisor_audit_catalog_reports.py."""
 from __future__ import annotations
 
 import json
+import shlex
 import tempfile
 import unittest
 from pathlib import Path
@@ -339,6 +340,44 @@ class PathKeyedRedactionTests(unittest.TestCase):
         log.write_text(f"see {external}")
         preview = self.collector.file_preview(log, kind="harness")
         self.assertNotIn(external, preview["preview"])
+
+    def test_relative_commands_and_punctuated_absolute_paths(self) -> None:
+        external = "/private/outside/example.bin"
+        token = self.collector.redact(external)
+        argv = ["./gradlew", "./...", "Entries/<id>/config", "--root=" + external]
+        self.assertEqual(
+            [*argv[:3], "--root=" + token], self.collector.redact(argv, key="argv")
+        )
+        self.assertEqual(
+            f"run `./gradlew -p {self.root}`. Inspect {token}.",
+            self.collector.redact(
+                f"run `./gradlew -p {self.root}`. Inspect {external}."
+            ),
+        )
+
+    def test_inline_programs_are_withheld_before_detail_truncation(self) -> None:
+        script = "private application " * 80
+        for prefix in (
+            ["python3", "-B", "-c"],
+            ["python3.14", "-I", "-X", "dev", "-c"],
+            ["node", "-e"],
+            ["bash", "-lc"],
+            ["sh", "-c"],
+        ):
+            with self.subTest(prefix=prefix):
+                command = " ".join(prefix)
+                payload = self.collector.redact(
+                    {
+                        "argv": [*prefix, script],
+                        "detail": f"command exited 0: {command} {shlex.quote(script)}",
+                    }
+                )
+                self.assertNotIn("private application", str(payload))
+                self.assertIn("bytes:1600", payload["argv"][-1])
+                self.assertEqual(
+                    f"command exited 0: {command} {payload['argv'][-1]}",
+                    payload["detail"],
+                )
 
     def _paths(self, paths: dict[str, Any]) -> dict[str, Any]:
         projected = self.collector.redact(

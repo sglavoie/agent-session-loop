@@ -197,7 +197,7 @@ class SettledPauseRepairPreflightTests(GeneratedRepairDispatchFixture):
         self._write_review_artifact(findings)
         self._pin_workspace()
         self._materialize_children()
-        self.assertEqual("SVC, OAK", self._write_scope(self.child))
+        self.assertEqual("OAK", self._write_scope(self.child))
 
     def _verify_once_finding(self) -> dict[str, Any]:
         return _structured_review_finding(
@@ -258,15 +258,16 @@ class SettledPauseRepairPreflightTests(GeneratedRepairDispatchFixture):
                 self._git(alias, "status", "--porcelain", "--untracked-files=all"),
             )
 
+        supporting_file = self.repositories["SVC"] / "notes.md"
+        supporting_file.write_text("unrelated work\n")
         exit_code, second = self._run("repair-settled-2", self._repair_turn)
+        self.assertEqual("unrelated work\n", supporting_file.read_text())
 
         # Gate B ran ahead of the redispatch and found every repository the
         # child may write to clean, with no sanction needed: the settlement
         # left nothing for the strict gate to forgive.
         (preflight,) = second["repair_commit_preflights"]
-        self.assertEqual(
-            ["SVC", "OAK"], [row["alias"] for row in preflight["repositories"]]
-        )
+        self.assertEqual(["OAK"], [row["alias"] for row in preflight["repositories"]])
         self.assertTrue(all(row["clean"] for row in preflight["repositories"]))
         self.assertIsNone(preflight.get("retained_scope_repair"))
         self.assertNotIn("commit-preflight", self._pause_reasons())

@@ -155,6 +155,27 @@ class PauseWriteTests(_TerminationCase):
         self.assertNotIn("git -C /ws status", message)
         self.assertNotIn("details.dirty_repositories", message)
 
+    def test_repair_preflight_inspects_only_dirty_writable_checkouts(self) -> None:
+        dirty = {"alias": "api", "resolved_root": "/ws/my api"}
+        [entry] = run_termination._pause_remediation(
+            {
+                "repair_commit_mode": "per-child",
+                "repositories": [
+                    {"alias": "clean", "resolved_root": "/ws/clean"},
+                    dirty,
+                ],
+                "dirty_repositories": [dirty],
+            },
+            reason="commit-preflight",
+        )
+        message = entry["message"]
+        self.assertIn("blocked the repair session", message)
+        self.assertIn("details.dirty_repositories", message)
+        self.assertIn("git -C '/ws/my api' status --short", message)
+        self.assertNotIn("/ws/clean", message)
+        self.assertNotIn("details.commit_repositories", message)
+        self.assertNotIn("startup", message)
+
     def test_startup_remediation_keeps_the_predating_reading(self) -> None:
         [entry] = run_termination._pause_remediation(
             {
