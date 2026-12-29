@@ -39,6 +39,7 @@ class ParserSubcommandRegistrationTests(ParserSubcommandRegistrationTestsBase):
                     self.assertIn("[--left LEFT | --right RIGHT]", text)
                     self.assertEqual([], parser._mutually_exclusive_groups)
 
+    @mock.patch.dict("os.environ", NO_COLOR="1")
     def test_parser_uses_custom_program_name_in_help(self) -> None:
         parser = cli.build_parser(prog="asl")
         stdout = io.StringIO()

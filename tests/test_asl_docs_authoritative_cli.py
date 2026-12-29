@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import re
 import unittest
+from unittest import mock
 
 from agent_session_loop import (
     cli,
@@ -142,6 +143,7 @@ class AuthoritativeCliDocsTests(unittest.TestCase):
                 f"docs never mention `asl {name}`",
             )
 
+    @mock.patch.dict("os.environ", NO_COLOR="1")
     def test_commands_block_lists_current_flag_surfaces(self) -> None:
         self.assertIn(
             "asl metrics [--since-days DAYS] [--state-dir DIR] [--json]", self.docs
